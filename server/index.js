@@ -19,7 +19,21 @@ const env = z.object({
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development','production','test']).default('development'),
 }).parse(process.env)
-await mongoose.connect(env.MONGODB_URI)
+while (mongoose.connection.readyState !== 1) {
+  try {
+    await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 })
+  } catch (error) {
+    console.error('MongoDB connection failed. Check Atlas Network Access and MONGODB_URI.')
+    console.error(`Connection type: ${error.name || 'Error'}; code: ${error.code || 'UNKNOWN'}`)
+    const safeMessage = String(error.message || '')
+      .replace(/mongodb(?:\+srv)?:\/\/\S+/gi, '[redacted MongoDB URI]')
+      .slice(0, 500)
+    if (safeMessage) console.error(`Connection detail: ${safeMessage}`)
+    if (env.NODE_ENV === 'production') process.exit(1)
+    console.error('Development server will retry MongoDB in 5 seconds.')
+    await new Promise(resolve => setTimeout(resolve, 5000))
+  }
+}
 
 const app = express()
 app.disable('x-powered-by')

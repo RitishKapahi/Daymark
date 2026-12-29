@@ -50,21 +50,33 @@ function CalendarView({ month, setMonth, selected, setSelected, tasks, renderTas
 function App() {
   const [auth, setAuth] = useState(undefined)
   const [data, setData] = useState(null)
+  const [startupError, setStartupError] = useState('')
+  const [startupAttempt, setStartupAttempt] = useState(0)
   const [syncError, setSyncError] = useState('')
   const syncQueue = useRef(Promise.resolve())
   useEffect(() => {
     let cancelled=false
-    fetch('/api/auth/me',{credentials:'include'}).then(async r=>r.ok?r.json():null).then(async result=>{
-      if(cancelled)return
-      if(!result){setAuth(null);return}
-      setAuth(result.user)
-      const response=await fetch('/api/workspace',{credentials:'include'})
-      if(!response.ok)throw new Error('Could not load your workspace')
-      const workspace=await response.json()
-      if(!cancelled)setData({...workspace,taskResetVersion:2})
-    }).catch(()=>{if(!cancelled){setAuth(null)}})
-    return()=>{cancelled=true}
-  },[])
+    const controller=new AbortController()
+    const timeout=setTimeout(()=>controller.abort(),12000)
+    async function loadWorkspace() {
+      try {
+        const session=await fetch('/api/auth/me',{credentials:'include',signal:controller.signal})
+        if(session.status===401){if(!cancelled){setAuth(null);setData(null);setStartupError('')}return}
+        if(!session.ok)throw new Error('Could not check your account')
+        const result=await session.json()
+        if(cancelled)return
+        setAuth(result.user)
+        const response=await fetch('/api/workspace',{credentials:'include',signal:controller.signal})
+        if(!response.ok)throw new Error('Could not load your workspace')
+        const workspace=await response.json()
+        if(!cancelled){setData({...workspace,taskResetVersion:2});setStartupError('')}
+      } catch {
+        if(!cancelled){setAuth(undefined);setData(null);setStartupError('Your account service could not be reached. Check the server and try again.')}
+      } finally {clearTimeout(timeout)}
+    }
+    loadWorkspace()
+    return()=>{cancelled=true;clearTimeout(timeout);controller.abort()}
+  },[startupAttempt])
   const [theme, setTheme] = useState(() => {
     try { return sessionStorage.getItem('daymark-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' }
   })
@@ -143,26 +155,6 @@ function App() {
     await fetch('/api/auth/logout',{method:'POST',credentials:'include'})
     setData(null);setAuth(null)
   }
-  if(auth===undefined || (auth && !data)) return <div className="auth-loading">Loading your workspace…</div>
-  if(!auth) return <Auth onAuthenticated={async user=>{
-    setAuth(user)
-    try {
-      const response=await fetch('/api/workspace',{credentials:'include'})
-      const workspace=await response.json()
-      if(response.ok){setData(workspace);return}
-    } catch {}
-    const starter=initialData()
-    setData({...starter,tasks:[],workspaceName:user.workspaceName})
-  }}/>
-  function exportData() {
-    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}))
-    const a = document.createElement('a'); a.href = url; a.download = 'daymark-workspace.json'; a.click()
-    setTimeout(() => URL.revokeObjectURL(url), 1000)
-  }
-  const week = weekStart(new Date())
-  const weekEnd = dateKey(addDays(week, 6))
-  const weekly = tasks.filter(t => t.due >= dateKey(week) && t.due <= weekEnd)
-  const weeklyDone = weekly.filter(t => t.done).length
   const visibleTasks = useMemo(() => {
     let list = tasks.filter(t => {
       if (subject && t.subjectId !== subject.id) return false
@@ -187,6 +179,43 @@ function App() {
       return Number(a.done) - Number(b.done) || a.created - b.created
     })
   }, [tasks, subject, view, tab, selectedDay, priority, categoryFilter, sort])
+  if(auth===undefined || (auth && !data)) return <main className="workspace-loading" aria-busy={!startupError}>
+    <section className="workspace-loading-card" aria-live="polite">
+      <Brand />
+      <div className="loading-copy">
+        <span className={`loading-status-dot ${startupError ? 'has-error' : ''}`} aria-hidden="true" />
+        <h1>{startupError ? 'Still connecting' : 'Loading your workspace'}</h1>
+        <p>{startupError || 'Syncing your tasks and subjects'}</p>
+      </div>
+      {startupError ? <button className="primary-button loading-retry" onClick={()=>{setStartupError('');setStartupAttempt(n=>n+1)}}>Try again</button> :
+        <div className="loading-progress" role="progressbar" aria-label="Loading your workspace" aria-valuetext="Loading your workspace"><span /></div>}
+    </section>
+  </main>
+  if(!auth) return <Auth onAuthenticated={async user=>{
+    setAuth(user)
+    try {
+      const response=await fetch('/api/workspace',{credentials:'include'})
+      const workspace=await response.json()
+      if(response.ok){setData(workspace);return}
+    } catch {}
+    const starter=initialData()
+    setData({...starter,tasks:[],workspaceName:user.workspaceName})
+  }}/>
+  function exportData() {
+    const backup = {schemaVersion:1, exportedAt:new Date().toISOString(), workspace:data}
+    const url = URL.createObjectURL(new Blob([JSON.stringify(backup, null, 2)], {type:'application/json'}))
+    const a = document.createElement('a'); a.href = url; a.download = 'daymark-backup.json'; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  function importData(workspace) {
+    setData({...workspace, taskResetVersion:2})
+    setSyncError('')
+    setModal(null)
+  }
+  const week = weekStart(new Date())
+  const weekEnd = dateKey(addDays(week, 6))
+  const weekly = tasks.filter(t => t.due >= dateKey(week) && t.due <= weekEnd)
+  const weeklyDone = weekly.filter(t => t.done).length
   const renderTask = task => <TaskRow key={task.id} task={task} subject={subjects.find(s => s.id === task.subjectId)} onToggle={toggleTask} onEdit={editTask}/>
   const overview = view === 'overview'
   const tabs = overview ? [['today','Today'],['upcoming','Upcoming'],['all','All tasks']] : [['all','All'],['open','Open'],['done','Completed']]
@@ -245,7 +274,7 @@ function App() {
     {modal?.type === 'task' && <TaskEditor key={modal.task?.id || 'new'} task={modal.task} subjects={subjects} onSave={saveTask} onDelete={deleteTask} onClose={() => setModal(null)} onCreateSubject={draft => setModal({type:'subject', returnDraft: modal.task?.id ? draft : {...draft, id:undefined}})}/>}
     {modal?.type === 'subject' && <SubjectEditor key={modal.subject?.id || 'new'} subject={modal.subject} subjects={subjects} onSave={saveSubject} onDelete={deleteSubject} onClose={() => setModal(modal.returnDraft ? {type:'task', task:modal.returnDraft} : null)}/>}
     {modal?.type === 'search' && <SearchDialog tasks={tasks} subjects={subjects} onClose={() => setModal(null)} onTask={editTask} onSubject={id => {setModal(null); navigate(id)}}/>}
-    {modal?.type === 'settings' && <SettingsDialog name={workspaceName} onClose={() => setModal(null)} onExport={exportData} onSave={name => {setData(d => ({...d, workspaceName:name})); setModal(null)}}/>}
+    {modal?.type === 'settings' && <SettingsDialog name={workspaceName} onClose={() => setModal(null)} onExport={exportData} onImport={importData} onSave={name => {setData(d => ({...d, workspaceName:name})); setModal(null)}}/>}
   </div>
 }
 

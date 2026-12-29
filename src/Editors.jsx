@@ -1,6 +1,137 @@
-import React, { useState } from 'react'
+import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import { Check, Modal, Plus, Search, X, SubjectIcon } from './UI'
+import { ChevronDown, Inbox, Upload, Download } from 'lucide-react'
 import { COLORS, dateKey, dueLabel, makeId } from './data'
+
+function parseWorkspaceBackup(raw, currentName) {
+  if (raw?.schemaVersion !== undefined && raw.schemaVersion !== 1) throw new Error('This backup version is not supported.')
+  const source = raw?.schemaVersion === 1 ? raw.workspace : raw
+  const invalid = () => { throw new Error('This file does not match the Daymark backup format.') }
+  const isObject = value => value && typeof value === 'object' && !Array.isArray(value)
+  const validText = (value, max, allowEmpty = false) => typeof value === 'string' && value.length <= max && (allowEmpty || value.trim().length > 0)
+  if (!isObject(source) || !Array.isArray(source.subjects) || source.subjects.length > 100 || !Array.isArray(source.tasks) || source.tasks.length > 5000) invalid()
+  if (source.workspaceName !== undefined && !validText(source.workspaceName, 45)) invalid()
+  const colors = ['violet','blue','amber','teal','rose','slate']
+  const priorities = ['Low','Medium','High']
+  const parsed = {
+    workspaceName: source.workspaceName?.trim(),
+    subjects: source.subjects.map(subject => {
+      if (!isObject(subject) || !validText(subject.id, 80) || !validText(subject.name, 60) || !colors.includes(subject.color) || !Array.isArray(subject.categories) || subject.categories.length > 30 || subject.categories.some(category => !validText(category, 60))) invalid()
+      return {id:subject.id, name:subject.name.trim(), color:subject.color, categories:subject.categories.map(category => category.trim())}
+    }),
+    tasks: source.tasks.map(task => {
+      if (!isObject(task) || !validText(task.id, 80) || !validText(task.title, 160) || !priorities.includes(task.priority) || typeof task.done !== 'boolean') invalid()
+      const description = task.description ?? ''
+      const subjectId = task.subjectId ?? ''
+      const category = task.category ?? ''
+      const due = task.due
+      if (!validText(description, 5000, true) || !validText(subjectId, 80, true) || !validText(category, 60, true) || typeof due !== 'string' || !(due === '' || /^\d{4}-\d{2}-\d{2}$/.test(due))) invalid()
+      if (task.created !== undefined && (typeof task.created !== 'number' || !Number.isFinite(task.created))) invalid()
+      if (task.version !== undefined && (!Number.isInteger(task.version) || task.version < 0)) invalid()
+      return {id:task.id, title:task.title.trim(), description, subjectId, category, priority:task.priority, due, done:task.done, created:task.created ?? Date.now(), ...(task.version !== undefined ? {version:task.version} : {})}
+    }),
+  }
+  const subjectIds = new Set(parsed.subjects.map(s => s.id))
+  const subjectNames = new Set(parsed.subjects.map(s => s.name.toLocaleLowerCase()))
+  if (subjectIds.size !== parsed.subjects.length) throw new Error('The backup contains duplicate subject IDs.')
+  if (subjectNames.size !== parsed.subjects.length) throw new Error('The backup contains duplicate subject names.')
+  const taskIds = new Set(parsed.tasks.map(t => t.id))
+  if (taskIds.size !== parsed.tasks.length) throw new Error('The backup contains duplicate task IDs.')
+  for (const task of parsed.tasks) {
+    if (task.subjectId && !subjectIds.has(task.subjectId)) throw new Error(`“${task.title}” refers to a subject that is missing from the backup.`)
+    const subject = parsed.subjects.find(item => item.id === task.subjectId)
+    if (task.category && !subject?.categories.includes(task.category)) throw new Error(`“${task.title}” refers to a subcategory that is missing from its subject.`)
+  }
+  return { ...parsed, workspaceName: parsed.workspaceName || currentName, taskResetVersion: 2 }
+}
+
+function SubjectPicker({ value, subjects, onChange, onCreate }) {
+  const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState(null)
+  const rootRef = useRef(null)
+  const triggerRef = useRef(null)
+  const menuRef = useRef(null)
+  const selected = subjects.find(s => s.id === value)
+  const menuId = 'subject-picker-options'
+
+  useLayoutEffect(() => {
+    if (!open) return
+    const placeMenu = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const width = Math.min(rect.width, window.innerWidth - 24)
+      const left = Math.max(12, Math.min(rect.left, window.innerWidth - width - 12))
+      const below = window.innerHeight - rect.bottom - 16
+      const above = rect.top - 16
+      const openAbove = below < 190 && above > below
+      const maxHeight = Math.max(120, Math.min(280, openAbove ? above : below))
+      setPosition({ left, width, maxHeight, ...(openAbove ? { bottom: window.innerHeight - rect.top + 6 } : { top: rect.bottom + 6 }) })
+    }
+    placeMenu()
+    window.addEventListener('resize', placeMenu)
+    window.addEventListener('scroll', placeMenu, true)
+    return () => {
+      window.removeEventListener('resize', placeMenu)
+      window.removeEventListener('scroll', placeMenu, true)
+    }
+  }, [open])
+
+  useEffect(() => {
+    if (!open) return
+    const closeOutside = event => {
+      if (!rootRef.current?.contains(event.target) && !menuRef.current?.contains(event.target)) setOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOutside)
+    requestAnimationFrame(() => {
+      const options = menuRef.current?.querySelectorAll('[role="option"]')
+      const selectedOption = [...(options || [])].find(option => option.getAttribute('aria-selected') === 'true')
+      ;(selectedOption || options?.[0])?.focus()
+    })
+    return () => document.removeEventListener('pointerdown', closeOutside)
+  }, [open])
+
+  const close = () => { setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()) }
+  const choose = id => { onChange(id); close() }
+  const moveOption = (event, direction) => {
+    const options = [...(menuRef.current?.querySelectorAll('[role="option"]') || [])]
+    const index = options.indexOf(document.activeElement)
+    const next = options[(index + direction + options.length) % options.length]
+    if (next) { event.preventDefault(); next.focus() }
+  }
+
+  return <div className="subject-select-wrap" ref={rootRef}>
+    <button ref={triggerRef} type="button" className={`subject-select-trigger ${open ? 'is-open' : ''}`}
+      aria-haspopup="listbox" aria-expanded={open} aria-controls={menuId}
+      onClick={() => setOpen(value => !value)}
+      onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(true) } }}>
+      <span className="subject-select-value">
+        {selected ? <span className={`subject-icon tone-${selected.color}`}><SubjectIcon subject={selected} size={15}/></span> : <span className="subject-select-inbox"><Inbox size={15}/></span>}
+        <span>{selected?.name || 'Inbox'}</span>
+      </span>
+      <ChevronDown className="subject-select-chevron" size={17}/>
+    </button>
+    {open && position && createPortal(<div className="subject-select-popover" style={position} ref={menuRef}>
+      <div id={menuId} className="subject-select-options" role="listbox" aria-label="Choose a subject"
+        onKeyDown={event => {
+          if (event.key === 'ArrowDown') moveOption(event, 1)
+          else if (event.key === 'ArrowUp') moveOption(event, -1)
+          else if (event.key === 'Escape') { event.preventDefault(); close() }
+          else if (event.key === 'Tab') setOpen(false)
+        }}>
+        <button type="button" role="option" aria-selected={!value} className={`subject-select-option ${!value ? 'selected' : ''}`} onClick={() => choose('')}>
+          <span className="subject-select-inbox"><Inbox size={15}/></span><span>Inbox</span>{!value && <Check size={15} className="subject-option-check"/>}
+        </button>
+        {subjects.map(item => <button type="button" role="option" aria-selected={value === item.id} key={item.id}
+          className={`subject-select-option ${value === item.id ? 'selected' : ''}`} onClick={() => choose(item.id)}>
+          <span className={`subject-icon tone-${item.color}`}><SubjectIcon subject={item} size={15}/></span><span>{item.name}</span>{value === item.id && <Check size={15} className="subject-option-check"/>}
+        </button>)}
+      </div>
+      <div className="subject-select-divider" />
+      <button type="button" className="subject-select-create" onClick={() => { setOpen(false); onCreate() }}><Plus size={15}/> Create subject</button>
+    </div>, document.body)}
+  </div>
+}
 
 export function TaskEditor({ task, subjects, onSave, onDelete, onClose, onCreateSubject }) {
   const [draft, setDraft] = useState(() => ({
@@ -17,14 +148,7 @@ export function TaskEditor({ task, subjects, onSave, onDelete, onClose, onCreate
         <label>Task name<input autoFocus required maxLength={160} value={draft.title} onChange={e => update('title', e.target.value)} placeholder="What needs to get done?"/></label>
         <label>Details <span className="optional">Optional</span><textarea rows={3} value={draft.description} onChange={e => update('description', e.target.value)} placeholder="Add notes or a description"/></label>
         <div className="form-grid">
-          <label>Subject<select value={draft.subjectId} onChange={e => {
-            if (e.target.value === '__new') onCreateSubject(draft)
-            else setDraft(d => ({...d, subjectId: e.target.value, category: ''}))
-          }}>
-            <option value="">Inbox</option>
-            {subjects.map(s => <option key={s.id} value={s.id}>{s.name}</option>)}
-            <option value="__new">+ Create subject</option>
-          </select></label>
+          <label>Subject<SubjectPicker value={draft.subjectId} subjects={subjects} onChange={id => setDraft(d => ({...d, subjectId:id, category:''}))} onCreate={() => onCreateSubject(draft)}/></label>
           <label>Subcategory<select value={draft.category} onChange={e => update('category', e.target.value)} disabled={!subject}>
             <option value="">None</option>
             {subject?.categories.map(c => <option key={c} value={c}>{c}</option>)}
@@ -102,13 +226,41 @@ export function SearchDialog({ tasks, subjects, onClose, onTask, onSubject }) {
   </Modal>
 }
 
-export function SettingsDialog({ name, onSave, onClose, onExport }) {
+export function SettingsDialog({ name, onSave, onClose, onExport, onImport }) {
   const [draft, setDraft] = useState(name)
-  return <Modal title="Workspace settings" subtitle="Manage your local workspace." onClose={onClose}>
+  const [importError, setImportError] = useState('')
+  const [importBackup, setImportBackup] = useState(null)
+  const fileInput = useRef(null)
+  const readBackup = async event => {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+    setImportError('')
+    setImportBackup(null)
+    if (file.size > 25 * 1024 * 1024) { setImportError('This backup is too large. Choose a file under 25 MB.'); return }
+    try {
+      const backup = parseWorkspaceBackup(JSON.parse(await file.text()), name)
+      setImportBackup({fileName:file.name, workspace:backup})
+    } catch (error) {
+      setImportError(error instanceof SyntaxError
+        ? 'This file is not a JSON backup. Choose a .json file exported from Daymark.'
+        : error.message || 'This file could not be read.')
+    }
+  }
+  return <Modal title="Workspace settings" subtitle="Your tasks sync with your account across devices." onClose={onClose}>
     <form onSubmit={e => {e.preventDefault(); if (draft.trim()) onSave(draft.trim())}}>
       <div className="form-fields">
         <label>Workspace name<input required maxLength={45} value={draft} onChange={e => setDraft(e.target.value)}/></label>
-        <div className="export-box"><div><strong>Export workspace</strong><p>Download your tasks and subjects as a JSON file.</p></div><button type="button" className="secondary-button" onClick={onExport}>Export</button></div>
+        <div className="backup-tools">
+          <div className="export-box"><div><strong>Export backup</strong><p>Save a copy of your tasks and subjects as JSON.</p></div><button type="button" className="secondary-button" onClick={onExport}><Download size={15}/> Export</button></div>
+          <div className="export-box"><div><strong>Restore backup</strong><p>Import a Daymark JSON backup into this account.</p></div><input ref={fileInput} className="backup-file-input" type="file" accept=".json,application/json" onChange={readBackup}/><button type="button" className="secondary-button" onClick={()=>fileInput.current?.click()}><Upload size={15}/> Import</button></div>
+          {importError && <p className="form-error" role="alert">{importError}</p>}
+          {importBackup && <div className="import-confirm">
+            <strong>Replace this workspace?</strong>
+            <p>{importBackup.fileName} contains {importBackup.workspace.tasks.length} task{importBackup.workspace.tasks.length === 1 ? '' : 's'} and {importBackup.workspace.subjects.length} subject{importBackup.workspace.subjects.length === 1 ? '' : 's'}. Importing replaces the current tasks and subjects, then syncs them to this account.</p>
+            <div><button type="button" className="text-button" onClick={()=>setImportBackup(null)}>Cancel</button><button type="button" className="primary-button" onClick={()=>onImport(importBackup.workspace)}>Replace workspace</button></div>
+          </div>}
+        </div>
       </div>
       <div className="modal-actions"><span className="spacer"/><button type="button" className="secondary-button" onClick={onClose}>Cancel</button><button className="primary-button" type="submit">Save changes</button></div>
     </form>

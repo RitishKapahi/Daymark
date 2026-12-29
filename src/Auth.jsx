@@ -12,10 +12,14 @@ export default function Auth({onAuthenticated}) {
     e.preventDefault();setError('');setBusy(true)
     try{
       const response=await fetch(`/api/auth/${mode}`,{method:'POST',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password})})
+      const contentType=response.headers.get('content-type')||''
+      if(!contentType.includes('application/json')) {
+        throw new Error('The account API is not responding. Start the full app with npm run dev:full, then try again.')
+      }
       const body=await response.json()
       if(!response.ok) throw new Error(body.error?.message||'Could not sign in')
       onAuthenticated(body.user)
-    }catch(e){setError(e.message==='Failed to fetch'?'The account server is unavailable. Please try again shortly.':e.message)}
+    }catch(e){setError(e instanceof TypeError?'The account server is unavailable. Start the full app with npm run dev:full, then try again.':e.message)}
     finally{setBusy(false)}
   }
   return <main className="auth-page"><section className="auth-card"><Brand/><div className="auth-copy"><h1>{mode==='login'?'Welcome back':'Create your account'}</h1><p>{mode==='login'?'Log in to pick up where you left off.':'Your tasks will sync across your devices.'}</p></div>
