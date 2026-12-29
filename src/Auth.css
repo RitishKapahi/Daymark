@@ -1,0 +1,12 @@
+.auth-page{min-height:100vh;display:grid;place-items:center;padding:24px;background:radial-gradient(ellipse at 75% 8%,#e1ccef88,transparent 44%),radial-gradient(ellipse at 20% 90%,#b8dfea88,transparent 56%),#e6eff5}
+.auth-card{width:min(100%,430px);padding:34px;border:1px solid #ffffffb0;border-radius:22px;background:#ffffffa8;backdrop-filter:blur(20px);box-shadow:0 12px 40px #355d751a}
+.auth-copy{margin:32px 0 24px}.auth-copy h1{font-size:30px}.auth-copy p{color:#566f80;margin-top:7px;font-size:14px}
+.auth-card form{display:grid;gap:16px}.auth-card label{display:grid;gap:7px;font-size:13px;font-weight:650;color:#385364}
+.auth-card input{width:100%;padding:12px;border:1px solid #b7cbd5;border-radius:10px;background:#f4fafbd9;color:#20384a}
+.auth-submit{width:100%;margin-top:4px}.auth-submit:disabled{opacity:.7;cursor:wait}
+.auth-error{font-size:13px;color:#a13e50}.auth-switch{text-align:center;color:#566f80;font-size:13px;margin-top:21px}
+.auth-switch button{border:0;background:none;color:#286f83;font-weight:700}
+:root[data-theme="dark"] .auth-page{background:radial-gradient(ellipse at 76% 3%,#8b779d55,transparent 48%),radial-gradient(ellipse at 24% 90%,#537c9355,transparent 58%),#172d3e}
+:root[data-theme="dark"] .auth-card{background:#203448c9;border-color:#c1d6e05c}
+:root[data-theme="dark"] .auth-copy p,:root[data-theme="dark"] .auth-switch,:root[data-theme="dark"] .auth-card label{color:#b0c6d3}
+:root[data-theme="dark"] .auth-card input{background:#1b3043ee;color:#e8f5fb;border-color:#46657b}

@@ -1,0 +1,252 @@
+import React, { useEffect, useMemo, useRef, useState } from 'react'
+import {
+  Brand, Sidebar, ProgressHero, WeekCard, SubjectProgress, TaskRow, SubjectIcon,
+  CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Menu, Pencil,
+  Plus, Search, SlidersHorizontal, X, Sun, Moon,
+} from './UI'
+import { TaskEditor, SubjectEditor, SearchDialog, SettingsDialog } from './Editors'
+import { addDays, dateKey, dueLabel, formatDate, initialData, parseDate, weekStart } from './data'
+import './App.css'
+import Auth from './Auth'
+
+const labels = { overview: 'Overview', tasks: 'All tasks', calendar: 'Calendar', completed: 'Completed' }
+const today = dateKey()
+
+function CalendarView({ month, setMonth, selected, setSelected, tasks, renderTask, onNew }) {
+  const first = new Date(month.getFullYear(), month.getMonth(), 1)
+  const start = weekStart(first)
+  const days = Array.from({length: 42}, (_, i) => addDays(start, i))
+  const shift = n => setMonth(new Date(first.getFullYear(), first.getMonth() + n, 1))
+  const selectedTasks = tasks.filter(t => t.due === selected)
+  return <div className="calendar-layout">
+    <section className="panel month-panel">
+      <div className="month-heading"><h3>{new Intl.DateTimeFormat('en', {month:'long', year:'numeric'}).format(first)}</h3>
+        <div className="arrow-group"><button className="small-icon" onClick={() => shift(-1)} aria-label="Previous month"><ChevronLeft size={18}/></button><button className="small-icon" onClick={() => shift(1)} aria-label="Next month"><ChevronRight size={18}/></button></div>
+      </div>
+      <div className="month-grid">
+        {['Mon','Tue','Wed','Thu','Fri','Sat','Sun'].map(d => <span className="month-day-name" key={d}>{d}</span>)}
+        {days.map(d => {
+          const key = dateKey(d), dayTasks = tasks.filter(t => t.due === key)
+          const count = dayTasks.filter(t => !t.done).length
+          return <button key={key} data-density={Math.min(count, 6)} className={`month-cell ${d.getMonth() !== first.getMonth() ? 'outside' : ''} ${key === selected ? 'selected' : ''}`} onClick={() => {setSelected(key); if (d.getMonth() !== first.getMonth()) setMonth(new Date(d.getFullYear(), d.getMonth(), 1))}}>
+            <span className={key === today ? 'today-number' : ''}>{d.getDate()}</span>{count > 0 && <small>{count} task{count !== 1 ? 's' : ''}</small>}
+            {dayTasks.length > 0 && <span className="calendar-preview" role="tooltip">
+              <strong>{formatDate(key, {month:'short', day:'numeric'})}</strong>
+              {[...dayTasks].sort((a,b) => ['High','Medium','Low'].indexOf(a.priority) - ['High','Medium','Low'].indexOf(b.priority)).map(t => <span className="preview-task" key={t.id}>
+                <i className={`preview-dot preview-${t.priority.toLowerCase()}`}/><span>{t.title}{t.done ? ' · Done' : ''}</span><b>{t.priority}</b>
+              </span>)}
+            </span>}
+          </button>
+        })}
+      </div>
+    </section>
+    <section className="panel task-panel calendar-tasks">
+      <div className="task-panel-heading"><div><div className="section-kicker">Day details</div><h3>{formatDate(selected, {weekday:'long', month:'short', day:'numeric'})}</h3></div><button className="small-icon" onClick={() => onNew({due:selected})} aria-label="Add task for selected day"><Plus size={19}/></button></div>
+      {selectedTasks.length ? selectedTasks.map(renderTask) : <div className="empty-state"><CalendarDays size={25}/><strong>Nothing scheduled</strong><span>Add a task for this day.</span></div>}
+    </section>
+  </div>
+}
+
+function App() {
+  const [auth, setAuth] = useState(undefined)
+  const [data, setData] = useState(null)
+  const [syncError, setSyncError] = useState('')
+  const syncQueue = useRef(Promise.resolve())
+  useEffect(() => {
+    let cancelled=false
+    fetch('/api/auth/me',{credentials:'include'}).then(async r=>r.ok?r.json():null).then(async result=>{
+      if(cancelled)return
+      if(!result){setAuth(null);return}
+      setAuth(result.user)
+      const response=await fetch('/api/workspace',{credentials:'include'})
+      if(!response.ok)throw new Error('Could not load your workspace')
+      const workspace=await response.json()
+      if(!cancelled)setData({...workspace,taskResetVersion:2})
+    }).catch(()=>{if(!cancelled){setAuth(null)}})
+    return()=>{cancelled=true}
+  },[])
+  const [theme, setTheme] = useState(() => {
+    try { return sessionStorage.getItem('daymark-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' }
+  })
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    try { sessionStorage.setItem('daymark-theme', theme) } catch { /* Session storage may be unavailable. */ }
+  }, [theme])
+  const [view, setView] = useState('overview')
+  const [tab, setTab] = useState('today')
+  const [selectedDay, setSelectedDay] = useState(today)
+  const [weekAnchor, setWeekAnchor] = useState(new Date())
+  const [month, setMonth] = useState(new Date())
+  const [modal, setModal] = useState(null)
+  const [mobileOpen, setMobileOpen] = useState(false)
+  const [filterOpen, setFilterOpen] = useState(false)
+  const [priority, setPriority] = useState('All')
+  const [sort, setSort] = useState('Default')
+  const [categoryFilter, setCategoryFilter] = useState('All')
+  const [storageError, setStorageError] = useState(false)
+  const { subjects = [], tasks = [] } = data || {}
+  const workspaceName = data?.workspaceName || auth?.workspaceName || 'Personal workspace'
+  const subject = subjects.find(s => s.id === view)
+  const pageLabel = subject?.name || labels[view] || 'Overview'
+
+  useEffect(() => {
+    if(!auth || !data)return
+    const snapshot=JSON.stringify(data)
+    const timer=setTimeout(()=>{
+      syncQueue.current=syncQueue.current.catch(()=>{}).then(()=>fetch('/api/workspace',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:snapshot}))
+        .then(async r=>{if(!r.ok){const b=await r.json();throw new Error(b.error?.message||'Sync failed')}setSyncError('')})
+        .catch(e=>setSyncError(e.message))
+    },350)
+    return()=>clearTimeout(timer)
+  },[data,auth])
+  useEffect(() => {
+    const handleKey = e => {
+      if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {e.preventDefault(); setModal({type:'search'}); setMobileOpen(false); return}
+      if (e.key === 'Escape') {setModal(null); setMobileOpen(false); setFilterOpen(false); return}
+      if (e.target.closest?.('input, textarea, select, [contenteditable="true"]') || e.metaKey || e.ctrlKey || e.altKey || modal) return
+      if (e.key.toLowerCase() === 'n') {e.preventDefault(); setModal({type:'task', task:{subjectId:subject?.id || ''}})}
+    }
+    window.addEventListener('keydown', handleKey)
+    return () => window.removeEventListener('keydown', handleKey)
+  }, [modal, subject])
+
+  function navigate(next) {
+    setView(next); setMobileOpen(false); setFilterOpen(false); setPriority('All'); setCategoryFilter('All'); setSort('Default')
+    setTab(next === 'overview' ? 'today' : 'all')
+    setSelectedDay(today)
+    if (next === 'calendar') {setMonth(new Date()); setSelectedDay(today)}
+    if (next === 'overview') setWeekAnchor(new Date())
+    window.scrollTo({top:0, behavior:'smooth'})
+  }
+  const newTask = (extra = {}) => setModal({type:'task', task:{subjectId:subject?.id || '', ...extra}})
+  const editTask = task => setModal({type:'task', task})
+  const toggleTask = id => setData(d => ({...d, tasks:d.tasks.map(t => t.id === id ? {...t, done:!t.done} : t)}))
+  const saveTask = task => {
+    setData(d => ({...d, tasks:d.tasks.some(t => t.id === task.id) ? d.tasks.map(t => t.id === task.id ? task : t) : [...d.tasks, task]}))
+    setModal(null)
+  }
+  const deleteTask = id => {setData(d => ({...d, tasks:d.tasks.filter(t => t.id !== id)})); setModal(null)}
+  const saveSubject = saved => {
+    const returnDraft = modal?.returnDraft
+    setData(d => {
+      const exists = d.subjects.some(s => s.id === saved.id)
+      return {...d, subjects:exists ? d.subjects.map(s => s.id === saved.id ? saved : s) : [...d.subjects, saved],
+        tasks:d.tasks.map(t => t.subjectId === saved.id && t.category && !saved.categories.includes(t.category) ? {...t, category:''} : t)}
+    })
+    setModal(returnDraft ? {type:'task', task:{...returnDraft, subjectId:saved.id, category:''}} : null)
+  }
+  const deleteSubject = id => {
+    setData(d => ({...d, subjects:d.subjects.filter(s => s.id !== id), tasks:d.tasks.map(t => t.subjectId === id ? {...t, subjectId:'', category:''} : t)}))
+    setModal(null); if (view === id) navigate('tasks')
+  }
+  async function logout() {
+    await fetch('/api/auth/logout',{method:'POST',credentials:'include'})
+    setData(null);setAuth(null)
+  }
+  if(auth===undefined || (auth && !data)) return <div className="auth-loading">Loading your workspace…</div>
+  if(!auth) return <Auth onAuthenticated={async user=>{
+    setAuth(user)
+    try {
+      const response=await fetch('/api/workspace',{credentials:'include'})
+      const workspace=await response.json()
+      if(response.ok){setData(workspace);return}
+    } catch {}
+    const starter=initialData()
+    setData({...starter,tasks:[],workspaceName:user.workspaceName})
+  }}/>
+  function exportData() {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], {type:'application/json'}))
+    const a = document.createElement('a'); a.href = url; a.download = 'daymark-workspace.json'; a.click()
+    setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+  const week = weekStart(new Date())
+  const weekEnd = dateKey(addDays(week, 6))
+  const weekly = tasks.filter(t => t.due >= dateKey(week) && t.due <= weekEnd)
+  const weeklyDone = weekly.filter(t => t.done).length
+  const visibleTasks = useMemo(() => {
+    let list = tasks.filter(t => {
+      if (subject && t.subjectId !== subject.id) return false
+      if (view === 'completed' && !t.done) return false
+      if (view === 'overview') {
+        if (tab === 'today' && t.due !== today) return false
+        if (tab === 'upcoming' && (!t.due || t.due <= today)) return false
+        if (tab === 'day' && t.due !== selectedDay) return false
+      }
+      if (view !== 'overview' && view !== 'completed') {
+        if (tab === 'open' && t.done) return false
+        if (tab === 'done' && !t.done) return false
+      }
+      if (priority !== 'All' && t.priority !== priority) return false
+      if (categoryFilter !== 'All' && t.category !== categoryFilter) return false
+      return true
+    })
+    const rank = {High:0, Medium:1, Low:2}
+    return [...list].sort((a,b) => {
+      if (sort === 'Due date') return (a.due || '9999').localeCompare(b.due || '9999')
+      if (sort === 'Priority') return rank[a.priority] - rank[b.priority]
+      return Number(a.done) - Number(b.done) || a.created - b.created
+    })
+  }, [tasks, subject, view, tab, selectedDay, priority, categoryFilter, sort])
+  const renderTask = task => <TaskRow key={task.id} task={task} subject={subjects.find(s => s.id === task.subjectId)} onToggle={toggleTask} onEdit={editTask}/>
+  const overview = view === 'overview'
+  const tabs = overview ? [['today','Today'],['upcoming','Upcoming'],['all','All tasks']] : [['all','All'],['open','Open'],['done','Completed']]
+  const selectDay = day => {setSelectedDay(day); setTab(day === today ? 'today' : 'day')}
+  const headerSubtitle = overview ? 'A clear view of your tasks and progress.' : subject ? 'Your tasks and subcategories for this subject.' : view === 'calendar' ? 'See your schedule, one day at a time.' : view === 'completed' ? 'A record of everything you’ve finished.' : 'Every task in your workspace, in one place.'
+
+  return <div className="app-shell">
+    <Sidebar view={view} subjects={subjects} tasks={tasks} workspaceName={workspaceName} navigate={navigate}
+      onSubject={s => {setMobileOpen(false); setModal({type:'subject', subject:s})}} onSettings={() => setModal({type:'settings'})} onLogout={logout} mobileOpen={mobileOpen} close={() => setMobileOpen(false)}/>
+    <main className="main-area">
+      <header className="topbar">
+        <div className="breadcrumbs"><button className="icon-button menu-toggle" onClick={() => setMobileOpen(true)} aria-label="Open navigation"><Menu size={20}/></button><span>Workspace</span><ChevronRight size={15}/><strong>{pageLabel}</strong></div>
+        <div className="top-actions">
+          <button className="theme-toggle icon-button" onClick={() => setTheme(t => t === 'light' ? 'dark' : 'light')} aria-label={theme === 'light' ? 'Switch to dark theme' : 'Switch to light theme'} title={theme === 'light' ? 'Dark theme' : 'Light theme'}>{theme === 'light' ? <Moon size={18}/> : <Sun size={18}/>}</button>
+          <button className="search-trigger" onClick={() => setModal({type:'search'})}><Search size={17}/><span>Search anything</span><kbd>Ctrl K</kbd></button>
+        </div>
+      </header>
+      <div className="content">
+        <div className="page-heading">
+          <div><div className="date-eyebrow"><span className="eyebrow-line"/>{formatDate(today, {weekday:'long', month:'long', day:'numeric'})}</div><h1>{pageLabel}</h1><p>{headerSubtitle}</p></div>
+          <div className="heading-actions">{subject && <button className="secondary-button" onClick={() => setModal({type:'subject', subject})}><Pencil size={16}/> Edit subject</button>}
+            <button className="primary-button new-task" onClick={() => newTask({due:(overview && tab === 'day') || view === 'calendar' ? selectedDay : today})}><Plus size={19}/> New task</button></div>
+        </div>
+        {syncError && <div className="storage-warning">Sync issue: {syncError}</div>}
+        {overview && <ProgressHero completed={weeklyDone} total={weekly.length}/>}
+        {view === 'calendar' ? <CalendarView month={month} setMonth={setMonth} selected={selectedDay} setSelected={setSelectedDay} tasks={tasks} renderTask={renderTask} onNew={newTask}/> :
+        <div className={overview ? 'dashboard-grid' : 'single-grid'}>
+          <section className="panel task-panel">
+            <div className="task-panel-heading">
+              <div><div className="section-kicker">{overview ? 'Your work' : 'Task workspace'}</div><h3>{view === 'completed' ? 'Completed tasks' : 'Task list'} <span className="count-badge">{visibleTasks.length}</span></h3></div>
+              <div className="filter-wrap"><button className={`filter-button ${priority !== 'All' || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
+                {filterOpen && <div className="filter-popover">
+                  <label>Priority<select value={priority} onChange={e => setPriority(e.target.value)}>{['All','High','Medium','Low'].map(p => <option key={p}>{p}</option>)}</select></label>
+                  <label>Sort by<select value={sort} onChange={e => setSort(e.target.value)}>{['Default','Due date','Priority'].map(p => <option key={p}>{p}</option>)}</select></label>
+                  {subject && <label>Subcategory<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>{['All', ...subject.categories].map(p => <option key={p}>{p}</option>)}</select></label>}
+                  <button className="text-button" onClick={() => {setPriority('All'); setSort('Default'); setCategoryFilter('All'); setFilterOpen(false)}}>Reset filters</button>
+                </div>}
+              </div>
+            </div>
+            {view !== 'completed' && <div className="task-tabs">
+              {tabs.map(([id, label]) => <button key={id} className={tab === id ? 'selected' : ''} onClick={() => {setTab(id); setFilterOpen(false)}}>{label}</button>)}
+              {tab === 'day' && <button className="selected day-tab" onClick={() => setTab('today')}>{formatDate(selectedDay)} <X size={13}/></button>}
+            </div>}
+            <div className="task-list">
+              {visibleTasks.length ? visibleTasks.map(renderTask) : <div className="empty-state"><CircleCheck size={26}/><strong>No tasks here yet</strong><span>Try another filter or add a new task.</span></div>}
+            </div>
+            {view !== 'completed' && <button className="add-task-row" onClick={() => newTask({due:tab === 'day' ? selectedDay : today})}><Plus size={17}/> Add a task</button>}
+          </section>
+          {overview && <div className="right-column">
+            <WeekCard anchor={weekAnchor} setAnchor={setWeekAnchor} selected={selectedDay} onSelect={selectDay} tasks={tasks}/>
+            <SubjectProgress subjects={subjects} tasks={tasks} onSelect={navigate} onAdd={() => setModal({type:'subject'})}/>
+          </div>}
+        </div>}
+      </div>
+    </main>
+    {modal?.type === 'task' && <TaskEditor key={modal.task?.id || 'new'} task={modal.task} subjects={subjects} onSave={saveTask} onDelete={deleteTask} onClose={() => setModal(null)} onCreateSubject={draft => setModal({type:'subject', returnDraft: modal.task?.id ? draft : {...draft, id:undefined}})}/>}
+    {modal?.type === 'subject' && <SubjectEditor key={modal.subject?.id || 'new'} subject={modal.subject} subjects={subjects} onSave={saveSubject} onDelete={deleteSubject} onClose={() => setModal(modal.returnDraft ? {type:'task', task:modal.returnDraft} : null)}/>}
+    {modal?.type === 'search' && <SearchDialog tasks={tasks} subjects={subjects} onClose={() => setModal(null)} onTask={editTask} onSubject={id => {setModal(null); navigate(id)}}/>}
+    {modal?.type === 'settings' && <SettingsDialog name={workspaceName} onClose={() => setModal(null)} onExport={exportData} onSave={name => {setData(d => ({...d, workspaceName:name})); setModal(null)}}/>}
+  </div>
+}
+
+export default App
