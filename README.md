@@ -17,7 +17,7 @@ Open the local address printed by Vite. To build the production version, run `np
 
 ### Vercel
 
-Import the repository with the project root set to this folder and the Vite framework preset. Vercel builds the frontend from `npm run build`; `api/[...route].js` forwards `/api/*` requests to the Express app.
+Import the repository with the project root set to this folder and the Vite framework preset. Vercel builds the frontend from `npm run build`; the function files in `api/` forward the auth and workspace routes to the Express app.
 
 Set these Production environment variables in Vercel Project Settings → Environment Variables:
 
