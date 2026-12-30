@@ -15,10 +15,16 @@ import { Task, Subject, User } from './src/models.js'
 const env = z.object({
   MONGODB_URI: z.string().min(1),
   SESSION_SECRET: z.string().min(32),
-  CLIENT_ORIGIN: z.string().url(),
+  CLIENT_ORIGIN: z.string().trim().url(),
   PORT: z.coerce.number().default(3000),
   NODE_ENV: z.enum(['development','production','test']).default('development'),
 }).parse(process.env)
+const allowedOrigins = new Set([
+  env.CLIENT_ORIGIN,
+  process.env.VERCEL_PROJECT_PRODUCTION_URL && `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`,
+  process.env.VERCEL_URL && `https://${process.env.VERCEL_URL}`,
+  process.env.VERCEL_BRANCH_URL && `https://${process.env.VERCEL_BRANCH_URL}`,
+].filter(Boolean).map(value => new URL(value).origin))
 while (mongoose.connection.readyState !== 1) {
   try {
     await mongoose.connect(env.MONGODB_URI, { serverSelectionTimeoutMS: 10000 })
@@ -39,7 +45,12 @@ const app = express()
 app.disable('x-powered-by')
 app.set('trust proxy', env.NODE_ENV === 'production' ? 1 : false)
 app.use(helmet())
-app.use(cors({ origin: env.CLIENT_ORIGIN, credentials: true }))
+app.use(cors({
+  origin(origin, callback) {
+    callback(null, !origin || allowedOrigins.has(origin))
+  },
+  credentials: true,
+}))
 app.use(express.json({ limit: '256kb' }))
 app.use(session({
   name: 'daymark.sid',
@@ -52,7 +63,7 @@ app.use(session({
 app.use((req, res, next) => {
   if (['POST','PUT','PATCH','DELETE'].includes(req.method) && req.path.startsWith('/api/')) {
     const origin = req.get('origin')
-    if (!origin || origin !== env.CLIENT_ORIGIN) return res.status(403).json({ error: { code:'ORIGIN_DENIED', message:'Request origin denied' } })
+    if (!origin || !allowedOrigins.has(origin)) return res.status(403).json({ error: { code:'ORIGIN_DENIED', message:'Request origin denied' } })
   }
   next()
 })

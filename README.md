@@ -23,10 +23,10 @@ Set these Production environment variables in Vercel Project Settings → Enviro
 
 - `MONGODB_URI`: the Atlas application connection string. Add the Vercel function's outbound IP to Atlas Network Access, or use a supported private network integration.
 - `SESSION_SECRET`: a random secret of at least 32 characters.
-- `CLIENT_ORIGIN`: the exact public origin, for example `https://your-project.vercel.app` (no trailing slash).
+- `CLIENT_ORIGIN`: the canonical public origin, for example `https://your-project.vercel.app`. Vercel's production, deployment, and branch URLs are also allowed from its system environment variables.
 - `NODE_ENV`: `production`.
 
-Redeploy after changing environment variables. For Preview deployments, configure `CLIENT_ORIGIN` to the preview origin being tested because mutating API requests enforce the configured origin.
+Enable Vercel system environment variables for the project so production and preview deployment origins can be validated. Redeploy after changing environment variables.
 
 ### Node hosting services
 
