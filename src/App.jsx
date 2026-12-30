@@ -5,7 +5,7 @@ import {
   Plus, Search, SlidersHorizontal, X, Sun, Moon,
 } from './UI'
 import { TaskEditor, SubjectEditor, SearchDialog, SettingsDialog } from './Editors'
-import { addDays, dateKey, dueLabel, formatDate, initialData, parseDate, weekStart } from './data'
+import { addDays, dateKey, dueLabel, formatDate, parseDate, weekStart } from './data'
 import './App.css'
 import Auth from './Auth'
 
@@ -195,11 +195,16 @@ function App() {
     setAuth(user)
     try {
       const response=await fetch('/api/workspace',{credentials:'include'})
+      if(!response.ok) throw new Error('Workspace request failed')
       const workspace=await response.json()
-      if(response.ok){setData(workspace);return}
-    } catch {}
-    const starter=initialData()
-    setData({...starter,tasks:[],workspaceName:user.workspaceName})
+      setData(workspace)
+      setStartupError('')
+    } catch {
+      // Never autosync an empty placeholder after a failed read; that could erase
+      // the account's real workspace on the next PUT.
+      setData(null)
+      setStartupError('Signed in, but your workspace could not be loaded. Check the connection and try again.')
+    }
   }}/>
   function exportData() {
     const backup = {schemaVersion:1, exportedAt:new Date().toISOString(), workspace:data}
