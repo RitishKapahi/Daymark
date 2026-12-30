@@ -138,5 +138,10 @@ app.use((err,req,res,next)=>{
   console.error(JSON.stringify({requestId,error:err.message}))
   res.status(500).json({error:{code:'INTERNAL_ERROR',message:'Something went wrong',requestId}})
 })
-const server=app.listen(env.PORT,()=>console.log(`Daymark API listening on ${env.PORT}`))
-for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>server.close(async()=>{await mongoose.disconnect();process.exit(0)}))
+// Vercel imports the Express app as a serverless function; local/Render runs listen normally.
+if (process.env.VERCEL !== '1') {
+  const server=app.listen(env.PORT,()=>console.log(`Daymark API listening on ${env.PORT}`))
+  for(const signal of ['SIGTERM','SIGINT']) process.on(signal,()=>server.close(async()=>{await mongoose.disconnect();process.exit(0)}))
+}
+
+export default app

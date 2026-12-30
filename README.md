@@ -15,6 +15,21 @@ Open the local address printed by Vite. To build the production version, run `np
 
 ## Deploy
 
+### Vercel
+
+Import the repository with the project root set to this folder and the Vite framework preset. Vercel builds the frontend from `npm run build`; `api/[...route].js` forwards `/api/*` requests to the Express app.
+
+Set these Production environment variables in Vercel Project Settings → Environment Variables:
+
+- `MONGODB_URI`: the Atlas application connection string. Add the Vercel function's outbound IP to Atlas Network Access, or use a supported private network integration.
+- `SESSION_SECRET`: a random secret of at least 32 characters.
+- `CLIENT_ORIGIN`: the exact public origin, for example `https://your-project.vercel.app` (no trailing slash).
+- `NODE_ENV`: `production`.
+
+Redeploy after changing environment variables. For Preview deployments, configure `CLIENT_ORIGIN` to the preview origin being tested because mutating API requests enforce the configured origin.
+
+### Node hosting services
+
 Build with `npm run build`, then deploy the Node server together with `dist/` to a Node hosting service. Configure `MONGODB_URI`, `SESSION_SECRET`, `CLIENT_ORIGIN`, `PORT`, and `NODE_ENV` in the host's environment settings. The server serves the built frontend and API on the same origin.
 
 The production build starts without demo tasks. Development mode includes sample tasks for testing.
