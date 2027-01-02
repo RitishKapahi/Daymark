@@ -681,6 +681,7 @@ body {
   border-color: color-mix(in srgb, var(--aurora-accent) 56%, var(--line));
   background: color-mix(in srgb, var(--aurora-accent) 13%, transparent);
 }
+.filter-popover { width: min(250px, calc(100vw - 40px)); max-height: min(70vh, 480px); overflow-y: auto; }
 :root[data-theme="dark"] .add-subject,
 :root[data-theme="dark"] .add-subject:hover,
 :root[data-theme="dark"] .add-subject:focus-visible { color: #bdd1dc; }

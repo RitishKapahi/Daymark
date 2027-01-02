@@ -2,7 +2,7 @@ import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
 import { Check, Modal, Plus, Search, X, SubjectIcon } from './UI'
 import { ChevronDown, Inbox, Upload, Download } from 'lucide-react'
-import { COLORS, dateKey, dueLabel, makeId } from './data'
+import { COLORS, dueLabel, makeId } from './data'
 
 function parseWorkspaceBackup(raw, currentName) {
   if (raw?.schemaVersion !== undefined && raw.schemaVersion !== 1) throw new Error('This backup version is not supported.')
@@ -137,7 +137,7 @@ export function TaskEditor({ task, subjects, onSave, onDelete, onClose, onCreate
   const [draft, setDraft] = useState(() => ({
     id: task?.id || makeId(), title: task?.title || '', description: task?.description || '',
     subjectId: task?.subjectId || '', category: task?.category || '', priority: task?.priority || 'Medium',
-    due: task?.due ?? dateKey(), done: task?.done || false, created: task?.created || Date.now(),
+    due: task?.due ?? '', done: task?.done || false, created: task?.created || Date.now(),
   }))
   const [confirmDelete, setConfirmDelete] = useState(false)
   const subject = subjects.find(s => s.id === draft.subjectId)
@@ -153,7 +153,7 @@ export function TaskEditor({ task, subjects, onSave, onDelete, onClose, onCreate
             <option value="">None</option>
             {subject?.categories.map(c => <option key={c} value={c}>{c}</option>)}
           </select></label>
-          <label>Due date<input type="date" value={draft.due} onChange={e => update('due', e.target.value)}/></label>
+          <label>Deadline <span className="optional">Optional</span><input type="date" value={draft.due} onChange={e => update('due', e.target.value)}/></label>
           <label>Priority<select value={draft.priority} onChange={e => update('priority', e.target.value)}>
             {['Low','Medium','High'].map(p => <option key={p}>{p}</option>)}
           </select></label>

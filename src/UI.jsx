@@ -148,7 +148,7 @@ export function TaskRow({ task, subject, onToggle, onEdit }) {
       <span className="task-meta">
         <span className={`meta-subject tone-${subject?.color || 'slate'}`}><i className={`color-dot dot-${subject?.color || 'slate'}`}/>{subject?.name || 'Inbox'}</span>
         {task.category && <><i className="meta-divider"/> <span>{task.category}</span></>}
-        {task.due && <><i className="meta-divider"/> <span className={task.due < dateKey() && !task.done ? 'overdue' : ''}>{dueLabel(task.due)}</span></>}
+        <><i className="meta-divider"/> <span className={task.due && task.due < dateKey() && !task.done ? 'overdue' : ''}>{task.due && task.due < dateKey() && !task.done ? `Overdue · ${formatDate(task.due)}` : task.due ? `Due ${dueLabel(task.due)}` : 'No deadline'}</span></>
       </span>
     </button>
     <span className={`priority priority-${task.priority.toLowerCase()}`}><i/>{task.priority}</span>

@@ -21,11 +21,10 @@ export function formatDate(value, options = { month: 'short', day: 'numeric' }) 
   return value ? new Intl.DateTimeFormat('en', options).format(parseDate(value)) : 'No date'
 }
 export function dueLabel(value) {
-  if (!value) return 'No date'
+  if (!value) return 'No deadline'
   const today = dateKey()
   if (value === today) return 'Today'
   if (value === dateKey(addDays(new Date(), 1))) return 'Tomorrow'
-  if (value === dateKey(addDays(new Date(), -1))) return 'Yesterday'
   return formatDate(value)
 }
 export function makeId() {

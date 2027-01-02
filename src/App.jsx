@@ -85,7 +85,7 @@ function App() {
     try { sessionStorage.setItem('daymark-theme', theme) } catch { /* Session storage may be unavailable. */ }
   }, [theme])
   const [view, setView] = useState('overview')
-  const [tab, setTab] = useState('today')
+  const [tab, setTab] = useState('all')
   const [selectedDay, setSelectedDay] = useState(today)
   const [weekAnchor, setWeekAnchor] = useState(new Date())
   const [month, setMonth] = useState(new Date())
@@ -94,6 +94,9 @@ function App() {
   const [filterOpen, setFilterOpen] = useState(false)
   const [priority, setPriority] = useState('All')
   const [sort, setSort] = useState('Default')
+  const [deadlineFilter, setDeadlineFilter] = useState('All deadlines')
+  const [taskStatus, setTaskStatus] = useState('Open')
+  const [subjectFilter, setSubjectFilter] = useState('All subjects')
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [storageError, setStorageError] = useState(false)
   const { subjects = [], tasks = [] } = data || {}
@@ -123,8 +126,8 @@ function App() {
   }, [modal, subject])
 
   function navigate(next) {
-    setView(next); setMobileOpen(false); setFilterOpen(false); setPriority('All'); setCategoryFilter('All'); setSort('Default')
-    setTab(next === 'overview' ? 'today' : 'all')
+    setView(next); setMobileOpen(false); setFilterOpen(false); setPriority('All'); setCategoryFilter('All'); setSort('Default'); setDeadlineFilter('All deadlines'); setTaskStatus('Open'); setSubjectFilter('All subjects')
+    setTab('all')
     setSelectedDay(today)
     if (next === 'calendar') {setMonth(new Date()); setSelectedDay(today)}
     if (next === 'overview') setWeekAnchor(new Date())
@@ -160,9 +163,16 @@ function App() {
       if (subject && t.subjectId !== subject.id) return false
       if (view === 'completed' && !t.done) return false
       if (view === 'overview') {
-        if (tab === 'today' && t.due !== today) return false
-        if (tab === 'upcoming' && (!t.due || t.due <= today)) return false
         if (tab === 'day' && t.due !== selectedDay) return false
+        if (subjectFilter !== 'All subjects' && t.subjectId !== subjectFilter) return false
+        if (taskStatus === 'Open' && t.done) return false
+        if (taskStatus === 'Completed' && !t.done) return false
+        const nextWeek = dateKey(addDays(new Date(), 7))
+        if (deadlineFilter === 'Overdue' && (t.done || !t.due || t.due >= today)) return false
+        if (deadlineFilter === 'Due today' && t.due !== today) return false
+        if (deadlineFilter === 'Next 7 days' && (!t.due || t.due <= today || t.due > nextWeek)) return false
+        if (deadlineFilter === 'Later' && (!t.due || t.due <= nextWeek)) return false
+        if (deadlineFilter === 'No deadline' && t.due) return false
       }
       if (view !== 'overview' && view !== 'completed') {
         if (tab === 'open' && t.done) return false
@@ -176,9 +186,9 @@ function App() {
     return [...list].sort((a,b) => {
       if (sort === 'Due date') return (a.due || '9999').localeCompare(b.due || '9999')
       if (sort === 'Priority') return rank[a.priority] - rank[b.priority]
-      return Number(a.done) - Number(b.done) || a.created - b.created
+      return (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31') || Number(a.done) - Number(b.done) || a.created - b.created
     })
-  }, [tasks, subject, view, tab, selectedDay, priority, categoryFilter, sort])
+  }, [tasks, subject, view, tab, selectedDay, priority, categoryFilter, sort, deadlineFilter, taskStatus, subjectFilter])
   if(auth===undefined || (auth && !data)) return <main className="workspace-loading" aria-busy={!startupError}>
     <section className="workspace-loading-card" aria-live="polite">
       <Brand />
@@ -223,8 +233,8 @@ function App() {
   const weeklyDone = weekly.filter(t => t.done).length
   const renderTask = task => <TaskRow key={task.id} task={task} subject={subjects.find(s => s.id === task.subjectId)} onToggle={toggleTask} onEdit={editTask}/>
   const overview = view === 'overview'
-  const tabs = overview ? [['today','Today'],['upcoming','Upcoming'],['all','All tasks']] : [['all','All'],['open','Open'],['done','Completed']]
-  const selectDay = day => {setSelectedDay(day); setTab(day === today ? 'today' : 'day')}
+  const tabs = [['all','All'],['open','Open'],['done','Completed']]
+  const selectDay = day => {setSelectedDay(day); setTab('day'); setDeadlineFilter('All deadlines')}
   const headerSubtitle = overview ? 'A clear view of your tasks and progress.' : subject ? 'Your tasks and subcategories for this subject.' : view === 'calendar' ? 'See your schedule, one day at a time.' : view === 'completed' ? 'A record of everything you’ve finished.' : 'Every task in your workspace, in one place.'
 
   return <div className="app-shell">
@@ -242,7 +252,7 @@ function App() {
         <div className="page-heading">
           <div><div className="date-eyebrow"><span className="eyebrow-line"/>{formatDate(today, {weekday:'long', month:'long', day:'numeric'})}</div><h1>{pageLabel}</h1><p>{headerSubtitle}</p></div>
           <div className="heading-actions">{subject && <button className="secondary-button" onClick={() => setModal({type:'subject', subject})}><Pencil size={16}/> Edit subject</button>}
-            <button className="primary-button new-task" onClick={() => newTask({due:(overview && tab === 'day') || view === 'calendar' ? selectedDay : today})}><Plus size={19}/> New task</button></div>
+            <button className="primary-button new-task" onClick={() => newTask({due:(overview && tab === 'day') || view === 'calendar' ? selectedDay : ''})}><Plus size={19}/> New task</button></div>
         </div>
         {syncError && <div className="storage-warning">Sync issue: {syncError}</div>}
         {overview && <ProgressHero completed={weeklyDone} total={weekly.length}/>}
@@ -250,24 +260,29 @@ function App() {
         <div className={overview ? 'dashboard-grid' : 'single-grid'}>
           <section className="panel task-panel">
             <div className="task-panel-heading">
-              <div><div className="section-kicker">{overview ? 'Your work' : 'Task workspace'}</div><h3>{view === 'completed' ? 'Completed tasks' : 'Task list'} <span className="count-badge">{visibleTasks.length}</span></h3></div>
-              <div className="filter-wrap"><button className={`filter-button ${priority !== 'All' || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
+              <div><div className="section-kicker">{overview ? `${taskStatus} tasks` : 'Task workspace'}</div><h3>{view === 'completed' ? 'Completed tasks' : 'Task list'} <span className="count-badge">{visibleTasks.length}</span></h3></div>
+              <div className="filter-wrap"><button className={`filter-button ${priority !== 'All' || sort !== 'Default' || categoryFilter !== 'All' || (overview && (deadlineFilter !== 'All deadlines' || taskStatus !== 'Open' || subjectFilter !== 'All subjects')) || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
                 {filterOpen && <div className="filter-popover">
+                  {overview && <>
+                    <label>Show<select value={taskStatus} onChange={e => setTaskStatus(e.target.value)}>{['Open','Completed','All'].map(option => <option key={option}>{option}</option>)}</select></label>
+                    <label>Deadline<select value={deadlineFilter} onChange={e => setDeadlineFilter(e.target.value)}>{['All deadlines','Overdue','Due today','Next 7 days','Later','No deadline'].map(option => <option key={option}>{option}</option>)}</select></label>
+                    <label>Subject<select value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)}><option>All subjects</option>{subjects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                  </>}
                   <label>Priority<select value={priority} onChange={e => setPriority(e.target.value)}>{['All','High','Medium','Low'].map(p => <option key={p}>{p}</option>)}</select></label>
                   <label>Sort by<select value={sort} onChange={e => setSort(e.target.value)}>{['Default','Due date','Priority'].map(p => <option key={p}>{p}</option>)}</select></label>
                   {subject && <label>Subcategory<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>{['All', ...subject.categories].map(p => <option key={p}>{p}</option>)}</select></label>}
-                  <button className="text-button" onClick={() => {setPriority('All'); setSort('Default'); setCategoryFilter('All'); setFilterOpen(false)}}>Reset filters</button>
+                  <button className="text-button" onClick={() => {setPriority('All'); setSort('Default'); setCategoryFilter('All'); setDeadlineFilter('All deadlines'); setTaskStatus('Open'); setSubjectFilter('All subjects'); setFilterOpen(false)}}>Reset filters</button>
                 </div>}
               </div>
             </div>
-            {view !== 'completed' && <div className="task-tabs">
-              {tabs.map(([id, label]) => <button key={id} className={tab === id ? 'selected' : ''} onClick={() => {setTab(id); setFilterOpen(false)}}>{label}</button>)}
-              {tab === 'day' && <button className="selected day-tab" onClick={() => setTab('today')}>{formatDate(selectedDay)} <X size={13}/></button>}
+            {view !== 'completed' && (!overview || tab === 'day') && <div className="task-tabs">
+              {!overview && tabs.map(([id, label]) => <button key={id} className={tab === id ? 'selected' : ''} onClick={() => {setTab(id); setFilterOpen(false)}}>{label}</button>)}
+              {tab === 'day' && <button className="selected day-tab" onClick={() => setTab('all')}>{formatDate(selectedDay)} <X size={13}/></button>}
             </div>}
             <div className="task-list">
               {visibleTasks.length ? visibleTasks.map(renderTask) : <div className="empty-state"><CircleCheck size={26}/><strong>No tasks here yet</strong><span>Try another filter or add a new task.</span></div>}
             </div>
-            {view !== 'completed' && <button className="add-task-row" onClick={() => newTask({due:tab === 'day' ? selectedDay : today})}><Plus size={17}/> Add a task</button>}
+            {view !== 'completed' && <button className="add-task-row" onClick={() => newTask({due:tab === 'day' ? selectedDay : ''})}><Plus size={17}/> Add a task</button>}
           </section>
           {overview && <div className="right-column">
             <WeekCard anchor={weekAnchor} setAnchor={setWeekAnchor} selected={selectedDay} onSelect={selectDay} tasks={tasks}/>
