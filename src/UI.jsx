@@ -136,7 +136,7 @@ export function ProgressHero({ completed, total, overdue = 0, dueSoon = 0 }) {
       <h2>{headline}</h2>
       <p>{total ? <><strong>{completed} of {total}</strong> tasks completed.</> : 'Add your first task and start building momentum.'}</p>
       <div className="hero-track"><span style={{ width: `${percent}%` }}/></div>
-      <div className="hero-stats" aria-label={`${open} open, ${overdue} overdue, ${dueSoon} due soon`}>
+      <div className="hero-stats" aria-label={`${total} total tasks, ${overdue} overdue, ${dueSoon} due soon`}>
         <span><i className="stat-open"/><b>{total}</b> {total === 1 ? 'task' : 'tasks'}</span><span><i className="stat-overdue"/><b>{overdue}</b> overdue</span><span><i className="stat-soon"/><b>{dueSoon}</b> due soon</span>
       </div>
     </div>
@@ -149,13 +149,13 @@ export function ProgressHero({ completed, total, overdue = 0, dueSoon = 0 }) {
         {Array.from({length: 12}, (_, i) => <ellipse key={i} cx="206" cy="110" rx={77 + i * 12} ry={42 + i * 6}/>)}
       </g>
       <g fill="#e9ceff" opacity=".85"><path d="M69 54l2.1 6.1 6.1 2.1-6.1 2.1L69 71l-2.1-6.7-6.1-2.1 6.1-2.1Z"/><path d="m333 147 1.6 4.5 4.4 1.5-4.4 1.5-1.6 4.5-1.5-4.5-4.5-1.5 4.5-1.5Z"/><circle cx="309" cy="42" r="2"/><circle cx="101" cy="171" r="2"/></g>
-      <circle cx="206" cy="110" r="76" fill="none" stroke="#e2d5ff" strokeWidth="1" opacity=".16"/>
-      <circle cx="206" cy="110" r="63" fill="#e8dcff" opacity=".07"/>
-      <circle cx="206" cy="110" r="57" fill="url(#discGradient)" stroke="#b891e0" strokeOpacity=".45"/>
-      <circle cx="206" cy="110" r="48" fill="none" stroke="#745392" strokeWidth="5"/>
-      <circle cx="206" cy="110" r="48" fill="none" stroke="url(#ringGradient)" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${percent * 3.0159} 301.59`} transform="rotate(-90 206 110)"/>
-      <text x="206" y="109" textAnchor="middle" fill="#fff" fontSize="27" fontWeight="650" fontFamily="inherit">{percent}%</text>
-      <text x="206" y="126" textAnchor="middle" fill="#d7c5e7" fontSize="9" letterSpacing="1.3" fontWeight="600" fontFamily="inherit">COMPLETE</text>
+      <circle cx="206" cy="110" r="89" fill="none" stroke="#e2d5ff" strokeWidth="1.5" opacity=".24"/>
+      <circle cx="206" cy="110" r="78" fill="#e8dcff" opacity=".11"/>
+      <circle cx="206" cy="110" r="73" fill="url(#discGradient)" stroke="#d8c3ff" strokeOpacity=".58"/>
+      <circle cx="206" cy="110" r="65" fill="none" stroke="#745392" strokeWidth="8"/>
+      <circle className="progress-ring" cx="206" cy="110" r="65" fill="none" stroke="url(#ringGradient)" strokeWidth="8" strokeLinecap="round" style={{strokeDasharray:`${percent * 4.084} 408.4`}} transform="rotate(-90 206 110)"/>
+      <text x="206" y="109" textAnchor="middle" fill="#fff" fontSize="32" fontWeight="700" fontFamily="inherit">{percent}%</text>
+      <text x="206" y="130" textAnchor="middle" fill="#e4d9f5" fontSize="10" letterSpacing="1.3" fontWeight="650" fontFamily="inherit">COMPLETE</text>
     </svg>
   </section>
 }
