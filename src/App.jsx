@@ -78,7 +78,7 @@ function App() {
     return()=>{cancelled=true;clearTimeout(timeout);controller.abort()}
   },[startupAttempt])
   const [theme, setTheme] = useState(() => {
-    try { return sessionStorage.getItem('daymark-theme') === 'dark' ? 'dark' : 'light' } catch { return 'light' }
+    try { return sessionStorage.getItem('daymark-theme') === 'light' ? 'light' : 'dark' } catch { return 'dark' }
   })
   useEffect(() => {
     document.documentElement.dataset.theme = theme
