@@ -94,9 +94,9 @@ function App() {
   const [filterOpen, setFilterOpen] = useState(false)
   const filterWrapRef = useRef(null)
   const [priority, setPriority] = useState('All')
-  const [sort, setSort] = useState('Default')
+  const [sort, setSort] = useState('Priority')
   const [deadlineFilter, setDeadlineFilter] = useState('All deadlines')
-  const [taskStatus, setTaskStatus] = useState('Open')
+  const [taskStatus, setTaskStatus] = useState('All')
   const [subjectFilter, setSubjectFilter] = useState('All subjects')
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [storageError, setStorageError] = useState(false)
@@ -135,7 +135,7 @@ function App() {
   }, [modal, subject])
 
   function navigate(next) {
-    setView(next); setMobileOpen(false); setFilterOpen(false); setPriority('All'); setCategoryFilter('All'); setSort('Default'); setDeadlineFilter('All deadlines'); setTaskStatus('Open'); setSubjectFilter('All subjects')
+    setView(next); setMobileOpen(false); setFilterOpen(false); setPriority('All'); setCategoryFilter('All'); setSort('Priority'); setDeadlineFilter('All deadlines'); setTaskStatus('All'); setSubjectFilter('All subjects')
     setTab('all')
     setSelectedDay(today)
     if (next === 'calendar') {setMonth(new Date()); setSelectedDay(today)}
@@ -268,7 +268,7 @@ function App() {
           <section className="panel task-panel">
             <div className="task-panel-heading">
               <div><div className="section-kicker">{overview ? `${taskStatus} tasks` : 'Task workspace'}</div><h3>{view === 'completed' ? 'Completed tasks' : 'Task list'} <span className="count-badge">{visibleTasks.length}</span></h3></div>
-              <div className="filter-wrap" ref={filterWrapRef}><button className={`filter-button ${priority !== 'All' || sort !== 'Default' || categoryFilter !== 'All' || (overview && (deadlineFilter !== 'All deadlines' || taskStatus !== 'Open' || subjectFilter !== 'All subjects')) || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
+              <div className="filter-wrap" ref={filterWrapRef}><button className={`filter-button ${priority !== 'All' || sort !== 'Priority' || categoryFilter !== 'All' || (overview && (deadlineFilter !== 'All deadlines' || taskStatus !== 'All' || subjectFilter !== 'All subjects')) || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
                 {filterOpen && <div className="filter-popover">
                   {overview && <>
                     <label>Show<Dropdown value={taskStatus} onChange={setTaskStatus} options={['Open','Completed','All']}/></label>
@@ -278,7 +278,7 @@ function App() {
                   <label>Priority<Dropdown value={priority} onChange={setPriority} options={['All','High','Medium','Low']}/></label>
                   <label>Sort by<Dropdown value={sort} onChange={setSort} options={['Default','Due date','Priority']}/></label>
                   {subject && <label>Subcategory<Dropdown value={categoryFilter} onChange={setCategoryFilter} options={['All', ...subject.categories]}/></label>}
-                  <button className="text-button" onClick={() => {setPriority('All'); setSort('Default'); setCategoryFilter('All'); setDeadlineFilter('All deadlines'); setTaskStatus('Open'); setSubjectFilter('All subjects'); setFilterOpen(false)}}>Reset filters</button>
+                  <button className="text-button" onClick={() => {setPriority('All'); setSort('Priority'); setCategoryFilter('All'); setDeadlineFilter('All deadlines'); setTaskStatus('All'); setSubjectFilter('All subjects'); setFilterOpen(false)}}>Reset filters</button>
                 </div>}
               </div>
             </div>
