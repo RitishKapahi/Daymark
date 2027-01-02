@@ -704,6 +704,11 @@ body {
 .themed-select-option { width: 100%; display: block; border: 0; border-radius: 7px; padding: 7px 9px; background: transparent; color: var(--ink); text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
 .themed-select-option:hover, .themed-select-option:focus-visible, .themed-select-option.selected { background: var(--aurora-soft); color: var(--purple-dark); outline: 0; }
 :root[data-theme="dark"] .themed-select-menu { background: #1b3043; box-shadow: 0 14px 34px #050e18aa; }
+:root[data-theme="dark"] .filter-button {
+  background: color-mix(in srgb, #ffffff 13%, var(--surface));
+  color: var(--ink);
+  border-color: color-mix(in srgb, #ffffff 26%, var(--aurora-edge));
+}
 @keyframes select-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .themed-select-menu { animation: none; } .themed-select-trigger, .themed-select-trigger svg { transition: none; } }
 :root[data-theme="dark"] .add-subject,
