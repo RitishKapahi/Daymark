@@ -148,7 +148,6 @@ export function ProgressHero({ completed, total, overdue = 0, dueSoon = 0 }) {
       <g transform="rotate(-24 206 110)" fill="none" stroke="#d3aaff" strokeWidth="1" opacity=".28">
         {Array.from({length: 12}, (_, i) => <ellipse key={i} cx="206" cy="110" rx={77 + i * 12} ry={42 + i * 6}/>)}
       </g>
-      <g fill="#e9ceff" opacity=".85"><path d="M69 54l2.1 6.1 6.1 2.1-6.1 2.1L69 71l-2.1-6.7-6.1-2.1 6.1-2.1Z"/><path d="m333 147 1.6 4.5 4.4 1.5-4.4 1.5-1.6 4.5-1.5-4.5-4.5-1.5 4.5-1.5Z"/><circle cx="309" cy="42" r="2"/><circle cx="101" cy="171" r="2"/></g>
       <circle cx="206" cy="110" r="89" fill="none" stroke="#e2d5ff" strokeWidth="1.5" opacity=".24"/>
       <circle cx="206" cy="110" r="78" fill="#e8dcff" opacity=".11"/>
       <circle cx="206" cy="110" r="73" fill="url(#discGradient)" stroke="#d8c3ff" strokeOpacity=".58"/>
