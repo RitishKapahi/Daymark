@@ -92,6 +92,7 @@ function App() {
   const [modal, setModal] = useState(null)
   const [mobileOpen, setMobileOpen] = useState(false)
   const [filterOpen, setFilterOpen] = useState(false)
+  const filterWrapRef = useRef(null)
   const [priority, setPriority] = useState('All')
   const [sort, setSort] = useState('Default')
   const [deadlineFilter, setDeadlineFilter] = useState('All deadlines')
@@ -99,6 +100,14 @@ function App() {
   const [subjectFilter, setSubjectFilter] = useState('All subjects')
   const [categoryFilter, setCategoryFilter] = useState('All')
   const [storageError, setStorageError] = useState(false)
+  useEffect(() => {
+    if (!filterOpen) return
+    const closeOnOutsideClick = event => {
+      if (!filterWrapRef.current?.contains(event.target)) setFilterOpen(false)
+    }
+    document.addEventListener('pointerdown', closeOnOutsideClick)
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick)
+  }, [filterOpen])
   const { subjects = [], tasks = [] } = data || {}
   const workspaceName = data?.workspaceName || auth?.workspaceName || 'Personal workspace'
   const subject = subjects.find(s => s.id === view)
@@ -261,7 +270,7 @@ function App() {
           <section className="panel task-panel">
             <div className="task-panel-heading">
               <div><div className="section-kicker">{overview ? `${taskStatus} tasks` : 'Task workspace'}</div><h3>{view === 'completed' ? 'Completed tasks' : 'Task list'} <span className="count-badge">{visibleTasks.length}</span></h3></div>
-              <div className="filter-wrap"><button className={`filter-button ${priority !== 'All' || sort !== 'Default' || categoryFilter !== 'All' || (overview && (deadlineFilter !== 'All deadlines' || taskStatus !== 'Open' || subjectFilter !== 'All subjects')) || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
+              <div className="filter-wrap" ref={filterWrapRef}><button className={`filter-button ${priority !== 'All' || sort !== 'Default' || categoryFilter !== 'All' || (overview && (deadlineFilter !== 'All deadlines' || taskStatus !== 'Open' || subjectFilter !== 'All subjects')) || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
                 {filterOpen && <div className="filter-popover">
                   {overview && <>
                     <label>Show<select value={taskStatus} onChange={e => setTaskStatus(e.target.value)}>{['Open','Completed','All'].map(option => <option key={option}>{option}</option>)}</select></label>

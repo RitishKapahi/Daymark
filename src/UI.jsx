@@ -73,9 +73,9 @@ export function ProgressHero({ completed, total }) {
   const percent = total ? Math.round(completed / total * 100) : 0
   return <section className="progress-hero" aria-label="Weekly progress">
     <div className="hero-content">
-      <div className="hero-eyebrow"><Sparkles size={14}/> Weekly progress</div>
-      <h2>Make room for progress.</h2>
-      <p>You've completed <strong>{completed} of {total}</strong> tasks this week.</p>
+      <div className="hero-eyebrow"><Sparkles size={14}/> This week's deadlines</div>
+      <h2>{total ? 'Make room for progress.' : 'No deadlines this week.'}</h2>
+      <p>{total ? <><strong>{completed} of {total}</strong> tasks due this week are complete.</> : 'Add a deadline to see it reflected here.'}</p>
       <div className="hero-track"><span style={{ width: `${percent}%` }}/></div>
     </div>
     <svg className="hero-art" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">

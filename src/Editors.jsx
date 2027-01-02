@@ -107,7 +107,7 @@ function SubjectPicker({ value, subjects, onChange, onCreate }) {
       onKeyDown={event => { if (event.key === 'ArrowDown' || event.key === 'Enter' || event.key === ' ') { event.preventDefault(); setOpen(true) } }}>
       <span className="subject-select-value">
         {selected ? <span className={`subject-icon tone-${selected.color}`}><SubjectIcon subject={selected} size={15}/></span> : <span className="subject-select-inbox"><Inbox size={15}/></span>}
-        <span>{selected?.name || 'Inbox'}</span>
+        <span>{selected?.name || 'Inbox · no subject'}</span>
       </span>
       <ChevronDown className="subject-select-chevron" size={17}/>
     </button>
@@ -120,7 +120,7 @@ function SubjectPicker({ value, subjects, onChange, onCreate }) {
           else if (event.key === 'Tab') setOpen(false)
         }}>
         <button type="button" role="option" aria-selected={!value} className={`subject-select-option ${!value ? 'selected' : ''}`} onClick={() => choose('')}>
-          <span className="subject-select-inbox"><Inbox size={15}/></span><span>Inbox</span>{!value && <Check size={15} className="subject-option-check"/>}
+          <span className="subject-select-inbox"><Inbox size={15}/></span><span>Inbox · no subject</span>{!value && <Check size={15} className="subject-option-check"/>}
         </button>
         {subjects.map(item => <button type="button" role="option" aria-selected={value === item.id} key={item.id}
           className={`subject-select-option ${value === item.id ? 'selected' : ''}`} onClick={() => choose(item.id)}>
