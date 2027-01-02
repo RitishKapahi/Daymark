@@ -119,7 +119,7 @@ export function ProgressHero({ completed, total, overdue = 0, dueSoon = 0 }) {
       <p>{total ? <><strong>{completed} of {total}</strong> tasks completed.</> : 'Add your first task and start building momentum.'}</p>
       <div className="hero-track"><span style={{ width: `${percent}%` }}/></div>
       <div className="hero-stats" aria-label={`${open} open, ${overdue} overdue, ${dueSoon} due soon`}>
-        <span><i className="stat-open"/>{total} {total === 1 ? 'task' : 'tasks'}</span><span><i className="stat-overdue"/>{overdue} overdue</span><span><i className="stat-soon"/>{dueSoon} due soon</span>
+        <span><i className="stat-open"/><b>{total}</b> {total === 1 ? 'task' : 'tasks'}</span><span><i className="stat-overdue"/><b>{overdue}</b> overdue</span><span><i className="stat-soon"/><b>{dueSoon}</b> due soon</span>
       </div>
     </div>
     <svg className="hero-art" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
