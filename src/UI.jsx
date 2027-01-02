@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react'
+import { createPortal } from 'react-dom'
 import {
   BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck,
   ClipboardList, FlaskConical, Layers3, LayoutDashboard, ListTodo, Pencil,
@@ -14,6 +15,7 @@ export { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck,
 
 export function Dropdown({ value, options, onChange, disabled = false, className = '' }) {
   const [open, setOpen] = useState(false)
+  const [position, setPosition] = useState(null)
   const rootRef = useRef(null)
   const triggerRef = useRef(null)
   const itemsRef = useRef(null)
@@ -21,12 +23,28 @@ export function Dropdown({ value, options, onChange, disabled = false, className
   const selected = normalized.find(option => option.value === value) || normalized[0]
   useEffect(() => {
     if (!open) return
-    const outside = event => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
+    const outside = event => { if (!rootRef.current?.contains(event.target) && !itemsRef.current?.contains(event.target)) setOpen(false) }
     const escape = event => { if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus() } }
     document.addEventListener('pointerdown', outside)
     document.addEventListener('keydown', escape)
     requestAnimationFrame(() => itemsRef.current?.querySelector('[aria-selected="true"]')?.focus())
     return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+  }, [open])
+  useEffect(() => {
+    if (!open) return
+    const place = () => {
+      const rect = triggerRef.current?.getBoundingClientRect()
+      if (!rect) return
+      const below = window.innerHeight - rect.bottom - 12
+      const above = rect.top - 12
+      const openAbove = below < 170 && above > below
+      const maxHeight = Math.max(100, Math.min(190, openAbove ? above : below))
+      setPosition({left:rect.left, width:rect.width, maxHeight, ...(openAbove ? {bottom:window.innerHeight - rect.top + 5} : {top:rect.bottom + 5})})
+    }
+    place()
+    window.addEventListener('resize', place)
+    window.addEventListener('scroll', place, true)
+    return () => { window.removeEventListener('resize', place); window.removeEventListener('scroll', place, true) }
   }, [open])
   const choose = option => { onChange(option.value); setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()) }
   const move = (event, step) => {
@@ -42,12 +60,12 @@ export function Dropdown({ value, options, onChange, disabled = false, className
       }}>
       <span>{selected?.label ?? ''}</span><ChevronDown size={16} aria-hidden="true"/>
     </button>
-    {open && <div className="themed-select-menu" ref={itemsRef} role="listbox">
+    {open && position && createPortal(<div className="themed-select-menu themed-select-menu-portal" style={position} ref={itemsRef} role="listbox">
       {normalized.map(option => <button type="button" role="option" aria-selected={option.value === value} key={option.value}
         className={`themed-select-option ${option.value === value ? 'selected' : ''}`}
         onKeyDown={event => { if (event.key === 'ArrowDown') move(event, 1); else if (event.key === 'ArrowUp') move(event, -1); else if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); choose(option)} }}
         onClick={() => choose(option)}>{option.label}</button>)}
-    </div>}
+    </div>, document.body)}
   </div>
 }
 
