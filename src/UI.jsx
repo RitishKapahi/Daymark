@@ -211,7 +211,7 @@ export function TaskRow({ task, subject, onToggle, onEdit }) {
     <button className="task-body" onClick={() => onEdit(task)} aria-label={`Edit ${task.title}`}>
       <strong>{task.title}</strong>
       <span className="task-meta">
-        <span className={`meta-subject tone-${subject?.color || 'slate'}`}><i className={`color-dot dot-${subject?.color || 'slate'}`}/>{subject?.name || 'Inbox'}</span>
+        <span className={`meta-subject tone-${subject?.color || 'slate'}`}><i className={`color-dot dot-${subject?.color || 'slate'}`}/>{subject?.name || 'Unassigned'}</span>
         {task.category && <><i className="meta-divider"/> <span>{task.category}</span></>}
         <><i className="meta-divider"/> <span className={task.due && task.due < dateKey() && !task.done ? 'overdue' : ''}>{task.due && task.due < dateKey() && !task.done ? `Overdue · ${formatDate(task.due)}` : task.due ? `Due ${dueLabel(task.due)}` : 'No deadline'}</span></>
       </span>
