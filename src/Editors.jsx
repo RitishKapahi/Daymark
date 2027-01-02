@@ -1,6 +1,6 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Modal, Plus, Search, X, SubjectIcon } from './UI'
+import { Check, Modal, Plus, Search, X, SubjectIcon, Dropdown } from './UI'
 import { ChevronDown, Inbox, Upload, Download } from 'lucide-react'
 import { COLORS, dueLabel, makeId } from './data'
 
@@ -149,14 +149,9 @@ export function TaskEditor({ task, subjects, onSave, onDelete, onClose, onCreate
         <label>Details <span className="optional">Optional</span><textarea rows={3} value={draft.description} onChange={e => update('description', e.target.value)} placeholder="Add notes or a description"/></label>
         <div className="form-grid">
           <label>Subject<SubjectPicker value={draft.subjectId} subjects={subjects} onChange={id => setDraft(d => ({...d, subjectId:id, category:''}))} onCreate={() => onCreateSubject(draft)}/></label>
-          <label>Subcategory<select value={draft.category} onChange={e => update('category', e.target.value)} disabled={!subject}>
-            <option value="">None</option>
-            {subject?.categories.map(c => <option key={c} value={c}>{c}</option>)}
-          </select></label>
+          <label>Subcategory<Dropdown value={draft.category} onChange={value => update('category', value)} disabled={!subject} options={[{value:'',label:'None'}, ...(subject?.categories || []).map(c => ({value:c,label:c}))]}/></label>
           <label>Deadline <span className="optional">Optional</span><input type="date" value={draft.due} onChange={e => update('due', e.target.value)}/></label>
-          <label>Priority<select value={draft.priority} onChange={e => update('priority', e.target.value)}>
-            {['Low','Medium','High'].map(p => <option key={p}>{p}</option>)}
-          </select></label>
+          <label>Priority<Dropdown value={draft.priority} onChange={value => update('priority', value)} options={['Low','Medium','High']}/></label>
         </div>
         {task?.id && <label className="checkbox-label"><input type="checkbox" checked={draft.done} onChange={e => update('done', e.target.checked)}/> Mark as completed</label>}
       </div>

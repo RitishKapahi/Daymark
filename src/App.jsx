@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react'
 import {
   Brand, Sidebar, ProgressHero, WeekCard, SubjectProgress, TaskRow, SubjectIcon,
-  CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Menu, Pencil,
+  CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck, Menu, Pencil, Dropdown,
   Plus, Search, SlidersHorizontal, X, Sun, Moon,
 } from './UI'
 import { TaskEditor, SubjectEditor, SearchDialog, SettingsDialog } from './Editors'
@@ -236,10 +236,8 @@ function App() {
     setSyncError('')
     setModal(null)
   }
-  const week = weekStart(new Date())
-  const weekEnd = dateKey(addDays(week, 6))
-  const weekly = tasks.filter(t => t.due >= dateKey(week) && t.due <= weekEnd)
-  const weeklyDone = weekly.filter(t => t.done).length
+  const totalTasks = tasks.length
+  const completedTasks = tasks.filter(t => t.done).length
   const renderTask = task => <TaskRow key={task.id} task={task} subject={subjects.find(s => s.id === task.subjectId)} onToggle={toggleTask} onEdit={editTask}/>
   const overview = view === 'overview'
   const tabs = [['all','All'],['open','Open'],['done','Completed']]
@@ -264,7 +262,7 @@ function App() {
             <button className="primary-button new-task" onClick={() => newTask({due:(overview && tab === 'day') || view === 'calendar' ? selectedDay : ''})}><Plus size={19}/> New task</button></div>
         </div>
         {syncError && <div className="storage-warning">Sync issue: {syncError}</div>}
-        {overview && <ProgressHero completed={weeklyDone} total={weekly.length}/>}
+        {overview && <ProgressHero completed={completedTasks} total={totalTasks}/>}
         {view === 'calendar' ? <CalendarView month={month} setMonth={setMonth} selected={selectedDay} setSelected={setSelectedDay} tasks={tasks} renderTask={renderTask} onNew={newTask}/> :
         <div className={overview ? 'dashboard-grid' : 'single-grid'}>
           <section className="panel task-panel">
@@ -273,13 +271,13 @@ function App() {
               <div className="filter-wrap" ref={filterWrapRef}><button className={`filter-button ${priority !== 'All' || sort !== 'Default' || categoryFilter !== 'All' || (overview && (deadlineFilter !== 'All deadlines' || taskStatus !== 'Open' || subjectFilter !== 'All subjects')) || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
                 {filterOpen && <div className="filter-popover">
                   {overview && <>
-                    <label>Show<select value={taskStatus} onChange={e => setTaskStatus(e.target.value)}>{['Open','Completed','All'].map(option => <option key={option}>{option}</option>)}</select></label>
-                    <label>Deadline<select value={deadlineFilter} onChange={e => setDeadlineFilter(e.target.value)}>{['All deadlines','Overdue','Due today','Next 7 days','Later','No deadline'].map(option => <option key={option}>{option}</option>)}</select></label>
-                    <label>Subject<select value={subjectFilter} onChange={e => setSubjectFilter(e.target.value)}><option>All subjects</option>{subjects.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
+                    <label>Show<Dropdown value={taskStatus} onChange={setTaskStatus} options={['Open','Completed','All']}/></label>
+                    <label>Deadline<Dropdown value={deadlineFilter} onChange={setDeadlineFilter} options={['All deadlines','Overdue','Due today','Next 7 days','Later','No deadline']}/></label>
+                    <label>Subject<Dropdown value={subjectFilter} onChange={setSubjectFilter} options={[{value:'All subjects',label:'All subjects'}, ...subjects.map(item => ({value:item.id,label:item.name}))]}/></label>
                   </>}
-                  <label>Priority<select value={priority} onChange={e => setPriority(e.target.value)}>{['All','High','Medium','Low'].map(p => <option key={p}>{p}</option>)}</select></label>
-                  <label>Sort by<select value={sort} onChange={e => setSort(e.target.value)}>{['Default','Due date','Priority'].map(p => <option key={p}>{p}</option>)}</select></label>
-                  {subject && <label>Subcategory<select value={categoryFilter} onChange={e => setCategoryFilter(e.target.value)}>{['All', ...subject.categories].map(p => <option key={p}>{p}</option>)}</select></label>}
+                  <label>Priority<Dropdown value={priority} onChange={setPriority} options={['All','High','Medium','Low']}/></label>
+                  <label>Sort by<Dropdown value={sort} onChange={setSort} options={['Default','Due date','Priority']}/></label>
+                  {subject && <label>Subcategory<Dropdown value={categoryFilter} onChange={setCategoryFilter} options={['All', ...subject.categories]}/></label>}
                   <button className="text-button" onClick={() => {setPriority('All'); setSort('Default'); setCategoryFilter('All'); setDeadlineFilter('All deadlines'); setTaskStatus('Open'); setSubjectFilter('All subjects'); setFilterOpen(false)}}>Reset filters</button>
                 </div>}
               </div>

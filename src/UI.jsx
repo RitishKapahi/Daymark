@@ -1,16 +1,55 @@
-import React, { useEffect, useRef } from 'react'
+import React, { useEffect, useRef, useState } from 'react'
 import {
   BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck,
   ClipboardList, FlaskConical, Layers3, LayoutDashboard, ListTodo, Pencil,
   Plus, Search, Settings2, SlidersHorizontal, Sparkles, X, Menu, Calendar,
-  BriefcaseBusiness, GraduationCap, Sun, Moon, LogOut,
+  BriefcaseBusiness, GraduationCap, Sun, Moon, LogOut, ChevronDown,
 } from 'lucide-react'
 import { addDays, dateKey, dueLabel, formatDate, weekStart } from './data'
 
 export { BookOpen, CalendarDays, Check, ChevronLeft, ChevronRight, CircleCheck,
   ClipboardList, FlaskConical, Layers3, LayoutDashboard, ListTodo, Pencil,
   Plus, Search, Settings2, SlidersHorizontal, Sparkles, X, Menu, Calendar,
-  BriefcaseBusiness, GraduationCap, Sun, Moon, LogOut }
+  BriefcaseBusiness, GraduationCap, Sun, Moon, LogOut, ChevronDown }
+
+export function Dropdown({ value, options, onChange, disabled = false, className = '' }) {
+  const [open, setOpen] = useState(false)
+  const rootRef = useRef(null)
+  const triggerRef = useRef(null)
+  const itemsRef = useRef(null)
+  const normalized = options.map(option => typeof option === 'string' ? {value: option, label: option} : option)
+  const selected = normalized.find(option => option.value === value) || normalized[0]
+  useEffect(() => {
+    if (!open) return
+    const outside = event => { if (!rootRef.current?.contains(event.target)) setOpen(false) }
+    const escape = event => { if (event.key === 'Escape') { setOpen(false); triggerRef.current?.focus() } }
+    document.addEventListener('pointerdown', outside)
+    document.addEventListener('keydown', escape)
+    requestAnimationFrame(() => itemsRef.current?.querySelector('[aria-selected="true"]')?.focus())
+    return () => { document.removeEventListener('pointerdown', outside); document.removeEventListener('keydown', escape) }
+  }, [open])
+  const choose = option => { onChange(option.value); setOpen(false); requestAnimationFrame(() => triggerRef.current?.focus()) }
+  const move = (event, step) => {
+    const items = [...(itemsRef.current?.querySelectorAll('[role="option"]') || [])]
+    const index = items.indexOf(document.activeElement)
+    const next = items[(index + step + items.length) % items.length]
+    if (next) { event.preventDefault(); next.focus() }
+  }
+  return <div className={`themed-select ${className}`} ref={rootRef}>
+    <button ref={triggerRef} type="button" className="themed-select-trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
+      onClick={() => setOpen(value => !value)} onKeyDown={event => {
+        if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true) }
+      }}>
+      <span>{selected?.label ?? ''}</span><ChevronDown size={16} aria-hidden="true"/>
+    </button>
+    {open && <div className="themed-select-menu" ref={itemsRef} role="listbox">
+      {normalized.map(option => <button type="button" role="option" aria-selected={option.value === value} key={option.value}
+        className={`themed-select-option ${option.value === value ? 'selected' : ''}`}
+        onKeyDown={event => { if (event.key === 'ArrowDown') move(event, 1); else if (event.key === 'ArrowUp') move(event, -1); else if (event.key === 'Enter' || event.key === ' ') {event.preventDefault(); choose(option)} }}
+        onClick={() => choose(option)}>{option.label}</button>)}
+    </div>}
+  </div>
+}
 
 export function Brand() {
   return <div className="brand">
@@ -71,11 +110,11 @@ export function Sidebar({ view, subjects, tasks, workspaceName, navigate, onSubj
 
 export function ProgressHero({ completed, total }) {
   const percent = total ? Math.round(completed / total * 100) : 0
-  return <section className="progress-hero" aria-label="Weekly progress">
+  return <section className="progress-hero" aria-label="Overall task progress">
     <div className="hero-content">
-      <div className="hero-eyebrow"><Sparkles size={14}/> This week's deadlines</div>
-      <h2>{total ? 'Make room for progress.' : 'No deadlines this week.'}</h2>
-      <p>{total ? <><strong>{completed} of {total}</strong> tasks due this week are complete.</> : 'Add a deadline to see it reflected here.'}</p>
+      <div className="hero-eyebrow"><Sparkles size={14}/> Overall progress</div>
+      <h2>{total ? 'Make room for progress.' : 'A fresh start.'}</h2>
+      <p>{total ? <><strong>{completed} of {total}</strong> tasks completed.</> : 'Add your first task and start building momentum.'}</p>
       <div className="hero-track"><span style={{ width: `${percent}%` }}/></div>
     </div>
     <svg className="hero-art" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
