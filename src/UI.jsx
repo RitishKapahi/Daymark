@@ -35,7 +35,7 @@ export function Dropdown({ value, options, onChange, disabled = false, className
     const next = items[(index + step + items.length) % items.length]
     if (next) { event.preventDefault(); next.focus() }
   }
-  return <div className={`themed-select ${className}`} ref={rootRef}>
+  return <div className={`themed-select ${open ? 'is-open' : ''} ${className}`} ref={rootRef}>
     <button ref={triggerRef} type="button" className="themed-select-trigger" disabled={disabled} aria-haspopup="listbox" aria-expanded={open}
       onClick={() => setOpen(value => !value)} onKeyDown={event => {
         if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); setOpen(true) }

@@ -683,6 +683,7 @@ body {
 }
 .filter-popover { width: min(250px, calc(100vw - 40px)); }
 .themed-select { position: relative; display: block; width: 100%; min-width: 0; }
+.themed-select.is-open { z-index: 120; }
 .themed-select-trigger {
   width: 100%; min-height: 36px; display: flex; align-items: center; justify-content: space-between; gap: 10px;
   border: 1px solid var(--line); border-radius: 9px; padding: 7px 10px; background: var(--aurora-field);
@@ -695,13 +696,14 @@ body {
 .themed-select-trigger svg { flex: 0 0 auto; color: var(--muted); transition: transform .18s ease; }
 .themed-select-trigger[aria-expanded="true"] svg { transform: rotate(180deg); }
 .themed-select-menu {
-  position: absolute; z-index: 100; top: calc(100% + 5px); left: 0; right: 0; max-height: 190px; overflow-y: auto;
-  padding: 4px; border: 1px solid var(--aurora-edge); border-radius: 10px; background: var(--surface);
-  box-shadow: var(--aurora-shadow), 0 12px 30px #142b3a24; backdrop-filter: blur(18px);
+  position: absolute; z-index: 130; top: calc(100% + 5px); left: 0; right: 0; max-height: 190px; overflow-y: auto;
+  padding: 4px; border: 1px solid var(--aurora-edge); border-radius: 10px; background: #f8fbfc;
+  box-shadow: 0 12px 30px #142b3a30;
   transform-origin: top; animation: select-menu-in .14s ease-out both;
 }
 .themed-select-option { width: 100%; display: block; border: 0; border-radius: 7px; padding: 7px 9px; background: transparent; color: var(--ink); text-align: left; font: inherit; font-size: 12px; cursor: pointer; }
 .themed-select-option:hover, .themed-select-option:focus-visible, .themed-select-option.selected { background: var(--aurora-soft); color: var(--purple-dark); outline: 0; }
+:root[data-theme="dark"] .themed-select-menu { background: #1b3043; box-shadow: 0 14px 34px #050e18aa; }
 @keyframes select-menu-in { from { opacity: 0; transform: translateY(-4px) scale(.985); } to { opacity: 1; transform: translateY(0) scale(1); } }
 @media (prefers-reduced-motion: reduce) { .themed-select-menu { animation: none; } .themed-select-trigger, .themed-select-trigger svg { transition: none; } }
 :root[data-theme="dark"] .add-subject,
