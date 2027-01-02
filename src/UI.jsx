@@ -108,22 +108,23 @@ export function Sidebar({ view, subjects, tasks, workspaceName, navigate, onSubj
   </>
 }
 
-export function ProgressHero({ completed, total, open = 0, overdue = 0, dueSoon = 0 }) {
+export function ProgressHero({ completed, total, overdue = 0, dueSoon = 0 }) {
   const percent = total ? Math.round(completed / total * 100) : 0
   const headline = !total ? 'A fresh start.' : completed === total ? 'All caught up.' : percent >= 50 ? 'You’re building momentum.' : 'Make room for progress.'
-  return <section className="progress-hero" aria-label="Overall task progress">
+  const progressHue = 265 - percent * 0.95
+  return <section className="progress-hero" style={{'--progress-hue': progressHue}} aria-label="Overall task progress">
     <div className="hero-content">
       <div className="hero-eyebrow"><Sparkles size={14}/> Overall progress</div>
       <h2>{headline}</h2>
       <p>{total ? <><strong>{completed} of {total}</strong> tasks completed.</> : 'Add your first task and start building momentum.'}</p>
       <div className="hero-track"><span style={{ width: `${percent}%` }}/></div>
       <div className="hero-stats" aria-label={`${open} open, ${overdue} overdue, ${dueSoon} due soon`}>
-        <span><i className="stat-open"/>{open} open</span><span><i className="stat-overdue"/>{overdue} overdue</span><span><i className="stat-soon"/>{dueSoon} due soon</span>
+        <span><i className="stat-open"/>{total} {total === 1 ? 'task' : 'tasks'}</span><span><i className="stat-overdue"/>{overdue} overdue</span><span><i className="stat-soon"/>{dueSoon} due soon</span>
       </div>
     </div>
     <svg className="hero-art" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
-        <linearGradient id="ringGradient" x1="0" x2="1" y1="0" y2="1"><stop stopColor="#f1d9ff"/><stop offset="1" stopColor="#ae84f4"/></linearGradient>
+        <linearGradient id="ringGradient" x1="0" x2="1" y1="0" y2="1"><stop stopColor="hsl(var(--progress-hue) 75% 88%)"/><stop offset="1" stopColor="hsl(calc(var(--progress-hue) + 18) 78% 72%)"/></linearGradient>
         <radialGradient id="discGradient"><stop stopColor="#51376b"/><stop offset="1" stopColor="#39234e"/></radialGradient>
       </defs>
       <g transform="rotate(-24 206 110)" fill="none" stroke="#d3aaff" strokeWidth="1" opacity=".28">

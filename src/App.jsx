@@ -265,7 +265,7 @@ function App() {
             <button className="primary-button new-task" onClick={() => newTask({due:(overview && tab === 'day') || view === 'calendar' ? selectedDay : ''})}><Plus size={19}/> New task</button></div>
         </div>
         {syncError && <div className="storage-warning">Sync issue: {syncError}</div>}
-        {overview && <ProgressHero completed={completedTasks} total={totalTasks} open={openTasks.length} overdue={overdueTasks} dueSoon={dueSoonTasks}/>}
+        {overview && <ProgressHero completed={completedTasks} total={totalTasks} overdue={overdueTasks} dueSoon={dueSoonTasks}/>}
         {view === 'calendar' ? <CalendarView month={month} setMonth={setMonth} selected={selectedDay} setSelected={setSelectedDay} tasks={tasks} renderTask={renderTask} onNew={newTask}/> :
         <div className={overview ? 'dashboard-grid' : 'single-grid'}>
           <section className="panel task-panel">

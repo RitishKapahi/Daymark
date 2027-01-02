@@ -337,7 +337,13 @@ body {
 [data-theme="dark"] .date-eyebrow, [data-theme="dark"] .section-kicker { color: #92dcd3; }
 [data-theme="dark"] .subject-track i, [data-theme="dark"] .day-cell i.has-tasks { background: #82dace; }
 
-.progress-hero { min-height: 165px; }
+@property --progress-hue { syntax: '<number>'; inherits: true; initial-value: 265; }
+.progress-hero { min-height: 165px; isolation: isolate; }
+.progress-hero::after {
+  content: ''; position: absolute; inset: 0; z-index: 0; pointer-events: none; border-radius: inherit;
+  background: radial-gradient(ellipse at 83% 48%, hsl(var(--progress-hue) 68% 78% / .2), transparent 48%);
+  transition: --progress-hue .75s ease;
+}
 .hero-content { padding-top: 22px; padding-bottom: 22px; }
 .hero-art { width: 230px; right: 24px; }
 .hero-track { margin-top: 10px; }
