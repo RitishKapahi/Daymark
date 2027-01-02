@@ -238,6 +238,9 @@ function App() {
   }
   const totalTasks = tasks.length
   const completedTasks = tasks.filter(t => t.done).length
+  const openTasks = tasks.filter(t => !t.done)
+  const overdueTasks = openTasks.filter(t => t.due && t.due < today).length
+  const dueSoonTasks = openTasks.filter(t => t.due && t.due >= today && t.due <= dateKey(addDays(new Date(), 7))).length
   const renderTask = task => <TaskRow key={task.id} task={task} subject={subjects.find(s => s.id === task.subjectId)} onToggle={toggleTask} onEdit={editTask}/>
   const overview = view === 'overview'
   const tabs = [['all','All'],['open','Open'],['done','Completed']]
@@ -262,7 +265,7 @@ function App() {
             <button className="primary-button new-task" onClick={() => newTask({due:(overview && tab === 'day') || view === 'calendar' ? selectedDay : ''})}><Plus size={19}/> New task</button></div>
         </div>
         {syncError && <div className="storage-warning">Sync issue: {syncError}</div>}
-        {overview && <ProgressHero completed={completedTasks} total={totalTasks}/>}
+        {overview && <ProgressHero completed={completedTasks} total={totalTasks} open={openTasks.length} overdue={overdueTasks} dueSoon={dueSoonTasks}/>}
         {view === 'calendar' ? <CalendarView month={month} setMonth={setMonth} selected={selectedDay} setSelected={setSelectedDay} tasks={tasks} renderTask={renderTask} onNew={newTask}/> :
         <div className={overview ? 'dashboard-grid' : 'single-grid'}>
           <section className="panel task-panel">

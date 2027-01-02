@@ -108,14 +108,18 @@ export function Sidebar({ view, subjects, tasks, workspaceName, navigate, onSubj
   </>
 }
 
-export function ProgressHero({ completed, total }) {
+export function ProgressHero({ completed, total, open = 0, overdue = 0, dueSoon = 0 }) {
   const percent = total ? Math.round(completed / total * 100) : 0
+  const headline = !total ? 'A fresh start.' : completed === total ? 'All caught up.' : percent >= 50 ? 'You’re building momentum.' : 'Make room for progress.'
   return <section className="progress-hero" aria-label="Overall task progress">
     <div className="hero-content">
       <div className="hero-eyebrow"><Sparkles size={14}/> Overall progress</div>
-      <h2>{total ? 'Make room for progress.' : 'A fresh start.'}</h2>
+      <h2>{headline}</h2>
       <p>{total ? <><strong>{completed} of {total}</strong> tasks completed.</> : 'Add your first task and start building momentum.'}</p>
       <div className="hero-track"><span style={{ width: `${percent}%` }}/></div>
+      <div className="hero-stats" aria-label={`${open} open, ${overdue} overdue, ${dueSoon} due soon`}>
+        <span><i className="stat-open"/>{open} open</span><span><i className="stat-overdue"/>{overdue} overdue</span><span><i className="stat-soon"/>{dueSoon} due soon</span>
+      </div>
     </div>
     <svg className="hero-art" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
       <defs>
@@ -126,11 +130,13 @@ export function ProgressHero({ completed, total }) {
         {Array.from({length: 12}, (_, i) => <ellipse key={i} cx="206" cy="110" rx={77 + i * 12} ry={42 + i * 6}/>)}
       </g>
       <g fill="#e9ceff" opacity=".85"><path d="M69 54l2.1 6.1 6.1 2.1-6.1 2.1L69 71l-2.1-6.7-6.1-2.1 6.1-2.1Z"/><path d="m333 147 1.6 4.5 4.4 1.5-4.4 1.5-1.6 4.5-1.5-4.5-4.5-1.5 4.5-1.5Z"/><circle cx="309" cy="42" r="2"/><circle cx="101" cy="171" r="2"/></g>
-      <circle cx="206" cy="110" r="52" fill="url(#discGradient)" stroke="#b891e0" strokeOpacity=".4"/>
-      <circle cx="206" cy="110" r="44" fill="none" stroke="#745392" strokeWidth="4"/>
-      <circle cx="206" cy="110" r="44" fill="none" stroke="url(#ringGradient)" strokeWidth="4" strokeLinecap="round" strokeDasharray={`${percent * 2.7646} 276.46`} transform="rotate(-90 206 110)"/>
-      <text x="206" y="109" textAnchor="middle" fill="#fff" fontSize="25" fontWeight="650" fontFamily="inherit">{percent}%</text>
-      <text x="206" y="125" textAnchor="middle" fill="#d7c5e7" fontSize="9" letterSpacing="1.3" fontWeight="600" fontFamily="inherit">COMPLETE</text>
+      <circle cx="206" cy="110" r="76" fill="none" stroke="#e2d5ff" strokeWidth="1" opacity=".16"/>
+      <circle cx="206" cy="110" r="63" fill="#e8dcff" opacity=".07"/>
+      <circle cx="206" cy="110" r="57" fill="url(#discGradient)" stroke="#b891e0" strokeOpacity=".45"/>
+      <circle cx="206" cy="110" r="48" fill="none" stroke="#745392" strokeWidth="5"/>
+      <circle cx="206" cy="110" r="48" fill="none" stroke="url(#ringGradient)" strokeWidth="5" strokeLinecap="round" strokeDasharray={`${percent * 3.0159} 301.59`} transform="rotate(-90 206 110)"/>
+      <text x="206" y="109" textAnchor="middle" fill="#fff" fontSize="27" fontWeight="650" fontFamily="inherit">{percent}%</text>
+      <text x="206" y="126" textAnchor="middle" fill="#d7c5e7" fontSize="9" letterSpacing="1.3" fontWeight="600" fontFamily="inherit">COMPLETE</text>
     </svg>
   </section>
 }
