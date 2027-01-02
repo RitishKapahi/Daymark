@@ -27,6 +27,21 @@ export function dueLabel(value) {
   if (value === dateKey(addDays(new Date(), 1))) return 'Tomorrow'
   return formatDate(value)
 }
+export function groupTasksByUrgency(tasks, today = dateKey()) {
+  const nextWeek = dateKey(addDays(parseDate(today), 7))
+  const groups = [
+    {id:'overdue', title:'Overdue', tasks:[]},
+    {id:'soon', title:'Due soon', tasks:[]},
+    {id:'later', title:'Later', tasks:[]},
+    {id:'no-deadline', title:'No deadline', tasks:[]},
+    {id:'completed', title:'Completed', tasks:[]},
+  ]
+  for (const task of tasks) {
+    const group = task.done ? groups[4] : !task.due ? groups[3] : task.due < today ? groups[0] : task.due <= nextWeek ? groups[1] : groups[2]
+    group.tasks.push(task)
+  }
+  return groups.filter(group => group.tasks.length)
+}
 export function makeId() {
   return globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2, 9)}`
 }

@@ -5,7 +5,7 @@ import {
   Plus, Search, SlidersHorizontal, X, Sun, Moon,
 } from './UI'
 import { TaskEditor, SubjectEditor, SearchDialog, SettingsDialog } from './Editors'
-import { addDays, dateKey, dueLabel, formatDate, parseDate, weekStart } from './data'
+import { addDays, dateKey, dueLabel, formatDate, groupTasksByUrgency, parseDate, weekStart } from './data'
 import './App.css'
 import Auth from './Auth'
 
@@ -50,10 +50,15 @@ function CalendarView({ month, setMonth, selected, setSelected, tasks, renderTas
 function App() {
   const [auth, setAuth] = useState(undefined)
   const [data, setData] = useState(null)
+  const workspaceRevision = useRef(0)
   const [startupError, setStartupError] = useState('')
   const [startupAttempt, setStartupAttempt] = useState(0)
   const [syncError, setSyncError] = useState('')
+  const [syncConflict, setSyncConflict] = useState(false)
+  const [conflictWorkspace, setConflictWorkspace] = useState(null)
+  const [syncAttempt, setSyncAttempt] = useState(0)
   const syncQueue = useRef(Promise.resolve())
+  const syncGeneration = useRef(0)
   useEffect(() => {
     let cancelled=false
     const controller=new AbortController()
@@ -69,7 +74,7 @@ function App() {
         const response=await fetch('/api/workspace',{credentials:'include',signal:controller.signal})
         if(!response.ok)throw new Error('Could not load your workspace')
         const workspace=await response.json()
-        if(!cancelled){setData({...workspace,taskResetVersion:2});setStartupError('')}
+        if(!cancelled){workspaceRevision.current=workspace.revision ?? 0;setData({...workspace,taskResetVersion:2});setStartupError('')}
       } catch {
         if(!cancelled){setAuth(undefined);setData(null);setStartupError('Your account service could not be reached. Check the server and try again.')}
       } finally {clearTimeout(timeout)}
@@ -114,15 +119,29 @@ function App() {
   const pageLabel = subject?.name || labels[view] || 'Overview'
 
   useEffect(() => {
-    if(!auth || !data)return
-    const snapshot=JSON.stringify(data)
+    if(!auth || !data || syncConflict)return
+    const snapshot=data
+    const generation=syncGeneration.current
     const timer=setTimeout(()=>{
-      syncQueue.current=syncQueue.current.catch(()=>{}).then(()=>fetch('/api/workspace',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:snapshot}))
-        .then(async r=>{if(!r.ok){const b=await r.json();throw new Error(b.error?.message||'Sync failed')}setSyncError('')})
+      syncQueue.current=syncQueue.current.catch(()=>{}).then(()=>generation === syncGeneration.current ? fetch('/api/workspace',{method:'PUT',credentials:'include',headers:{'Content-Type':'application/json'},body:JSON.stringify({...snapshot,revision:workspaceRevision.current})}) : null)
+        .then(async r=>{
+          if(!r || generation !== syncGeneration.current)return
+          const result=await r.json().catch(()=>({}))
+          if(r.status===409 && result.error?.code==='WORKSPACE_CONFLICT'){
+            syncGeneration.current+=1
+            setConflictWorkspace(result.workspace)
+            setSyncConflict(true)
+            setSyncError(result.error.message)
+            return
+          }
+          if(!r.ok)throw new Error(result.error?.message||'Sync failed')
+          setSyncError('')
+          if(Number.isInteger(result.revision)) workspaceRevision.current=result.revision
+        })
         .catch(e=>setSyncError(e.message))
     },350)
     return()=>clearTimeout(timer)
-  },[data,auth])
+  },[data,auth,syncConflict,syncAttempt])
   useEffect(() => {
     const handleKey = e => {
       if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'k') {e.preventDefault(); setModal({type:'search'}); setMobileOpen(false); return}
@@ -165,7 +184,8 @@ function App() {
   }
   async function logout() {
     await fetch('/api/auth/logout',{method:'POST',credentials:'include'})
-    setData(null);setAuth(null)
+    syncGeneration.current+=1
+    setData(null);setAuth(null);workspaceRevision.current=0;setSyncConflict(false);setConflictWorkspace(null)
   }
   const visibleTasks = useMemo(() => {
     let list = tasks.filter(t => {
@@ -198,6 +218,7 @@ function App() {
       return (a.due || '9999-12-31').localeCompare(b.due || '9999-12-31') || Number(a.done) - Number(b.done) || a.created - b.created
     })
   }, [tasks, subject, view, tab, selectedDay, priority, categoryFilter, sort, deadlineFilter, taskStatus, subjectFilter])
+  const groupedTasks = useMemo(() => groupTasksByUrgency(visibleTasks, today), [visibleTasks])
   if(auth===undefined || (auth && !data)) return <main className="workspace-loading" aria-busy={!startupError}>
     <section className="workspace-loading-card" aria-live="polite">
       <Brand />
@@ -216,6 +237,7 @@ function App() {
       const response=await fetch('/api/workspace',{credentials:'include'})
       if(!response.ok) throw new Error('Workspace request failed')
       const workspace=await response.json()
+      workspaceRevision.current=workspace.revision ?? 0
       setData(workspace)
       setStartupError('')
     } catch {
@@ -232,7 +254,7 @@ function App() {
     setTimeout(() => URL.revokeObjectURL(url), 1000)
   }
   function importData(workspace) {
-    setData({...workspace, taskResetVersion:2})
+    setData({...workspace, revision:data?.revision ?? 0, taskResetVersion:2})
     setSyncError('')
     setModal(null)
   }
@@ -264,13 +286,13 @@ function App() {
           <div className="heading-actions">{subject && <button className="secondary-button" onClick={() => setModal({type:'subject', subject})}><Pencil size={16}/> Edit subject</button>}
             <button className="primary-button new-task" onClick={() => newTask({due:(overview && tab === 'day') || view === 'calendar' ? selectedDay : ''})}><Plus size={19}/> New task</button></div>
         </div>
-        {syncError && <div className="storage-warning">Sync issue: {syncError}</div>}
+        {syncConflict && conflictWorkspace ? <div className="storage-warning sync-conflict" role="alert"><span>{syncError} Your local changes are still here until you choose to load the latest copy.</span><button className="secondary-button" onClick={()=>{workspaceRevision.current=conflictWorkspace.revision ?? 0;setData({...conflictWorkspace,taskResetVersion:2});setConflictWorkspace(null);setSyncConflict(false);setSyncError('')}}>Load latest copy</button></div> : syncError && <div className="storage-warning sync-conflict" role="alert"><span>Sync issue: {syncError}</span><button className="secondary-button" onClick={()=>setSyncAttempt(attempt=>attempt+1)}>Retry sync</button></div>}
         {overview && <ProgressHero completed={completedTasks} total={totalTasks} overdue={overdueTasks} dueSoon={dueSoonTasks}/>}
         {view === 'calendar' ? <CalendarView month={month} setMonth={setMonth} selected={selectedDay} setSelected={setSelectedDay} tasks={tasks} renderTask={renderTask} onNew={newTask}/> :
         <div className={overview ? 'dashboard-grid' : 'single-grid'}>
           <section className="panel task-panel">
             <div className="task-panel-heading">
-              <div><div className="section-kicker">{overview ? `${taskStatus} tasks` : 'Task workspace'}</div><h3>{view === 'completed' ? 'Completed tasks' : 'Task list'} <span className="count-badge">{visibleTasks.length}</span></h3></div>
+              <div><div className="section-kicker">{overview ? `${taskStatus} tasks` : 'Task workspace'}</div><h3>{view === 'completed' ? 'Completed tasks' : overview ? 'All tasks' : 'Task list'} <span className="count-badge">{visibleTasks.length}</span></h3></div>
               <div className="filter-wrap" ref={filterWrapRef}><button className={`filter-button ${priority !== 'All' || sort !== 'Priority' || categoryFilter !== 'All' || (overview && (deadlineFilter !== 'All deadlines' || taskStatus !== 'All' || subjectFilter !== 'All subjects')) || filterOpen ? 'filter-active' : ''}`} onClick={() => setFilterOpen(!filterOpen)} aria-expanded={filterOpen}><SlidersHorizontal size={16}/> <span>Filter</span></button>
                 {filterOpen && <div className="filter-popover">
                   {overview && <>
@@ -290,7 +312,10 @@ function App() {
               {tab === 'day' && <button className="selected day-tab" onClick={() => setTab('all')}>{formatDate(selectedDay)} <X size={13}/></button>}
             </div>}
             <div className="task-list">
-              {visibleTasks.length ? visibleTasks.map(renderTask) : <div className="empty-state"><CircleCheck size={26}/><strong>No tasks here yet</strong><span>Try another filter or add a new task.</span></div>}
+              {visibleTasks.length ? overview ? groupedTasks.map(group => <section className={`urgency-group urgency-${group.id}`} key={group.id}>
+                <header><span>{group.title}</span><b>{group.tasks.length}</b></header>
+                {group.tasks.map(renderTask)}
+              </section>) : visibleTasks.map(renderTask) : <div className="empty-state"><CircleCheck size={26}/><strong>No tasks here yet</strong><span>Try another filter or add a new task.</span></div>}
             </div>
             {view !== 'completed' && <button className="add-task-row" onClick={() => newTask({due:tab === 'day' ? selectedDay : ''})}><Plus size={17}/> Add a task</button>}
           </section>

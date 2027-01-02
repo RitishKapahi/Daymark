@@ -11,6 +11,8 @@ import { z } from 'zod'
 import path from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { Task, Subject, User } from './src/models.js'
+import { persistWorkspaceSnapshot } from './src/workspaceSync.js'
+import { authenticateCredentials } from './src/authenticate.js'
 
 const env = z.object({
   MONGODB_URI: z.string().min(1),
@@ -89,8 +91,8 @@ app.post('/api/auth/signup', authLimit, async (req,res,next) => {
 app.post('/api/auth/login', authLimit, async (req,res,next) => {
   try {
     const input = credentials.parse(req.body)
-    const user = await User.findOne({email:input.email}).select('+passwordHash')
-    if (!user || !(await bcrypt.compare(input.password,user.passwordHash))) return fail(res,401,'INVALID_CREDENTIALS','Email or password is incorrect')
+    const user = await authenticateCredentials(input.email,input.password,{User,comparePassword:(password,hash)=>bcrypt.compare(password,hash)})
+    if (!user) return fail(res,401,'INVALID_CREDENTIALS','Email or password is incorrect')
     req.session.regenerate(err => {
       if (err) return next(err)
       req.session.userId = String(user._id)
@@ -102,9 +104,7 @@ app.post('/api/auth/logout', requireAuth, (req,res,next) => req.session.destroy(
 app.get('/api/auth/me', requireAuth, async (req,res,next) => {
   try { const user = await User.findById(req.session.userId); if(!user) return fail(res,401,'UNAUTHENTICATED','Please log in'); res.json({user:{email:user.email,workspaceName:user.workspaceName}}) } catch(e){next(e)}
 })
-app.get('/api/workspace', requireAuth, async (req,res,next) => {
-  try {
-    const ownerId = req.session.userId
+async function readWorkspace(ownerId) {
     if (!await Subject.exists({ownerId})) await Subject.insertMany([
       {ownerId,clientId:'math',name:'Mathematics',color:'violet',categories:['Notes','Assignment','Practical']},
       {ownerId,clientId:'cs',name:'Computer Science',color:'blue',categories:['Notes','Assignment','Practical']},
@@ -112,33 +112,37 @@ app.get('/api/workspace', requireAuth, async (req,res,next) => {
       {ownerId,clientId:'personal',name:'Personal',color:'teal',categories:['Errands','Planning']},
     ])
     const [user,subjects,tasks] = await Promise.all([
-      User.findById(ownerId).select('workspaceName'),
+      User.findById(ownerId).select('workspaceName workspaceRevision'),
       Subject.find({ownerId}).sort({createdAt:1}).lean(),
       Task.find({ownerId}).sort({createdAt:1}).limit(5000).lean(),
     ])
-    res.json({workspaceName:user.workspaceName,subjects:subjects.map(({clientId,name,color,categories})=>({id:clientId,name,color,categories})),tasks:tasks.map(({clientId,title,description,subjectId,category,priority,due,done,createdAt,version})=>({id:clientId,title,description,subjectId,category,priority,due,done,created:createdAt?.getTime()||0,version}))})
-  } catch(e){next(e)}
+    return {workspaceName:user.workspaceName,revision:user.workspaceRevision || 0,subjects:subjects.map(({clientId,name,color,categories})=>({id:clientId,name,color,categories})),tasks:tasks.map(({clientId,title,description,subjectId,category,priority,due,done,createdAt,version})=>({id:clientId,title,description,subjectId,category,priority,due,done,created:createdAt?.getTime()||0,version}))}
+}
+app.get('/api/workspace', requireAuth, async (req,res,next) => {
+  try { res.json(await readWorkspace(req.session.userId)) } catch(e){next(e)}
 })
 const workspaceSchema = z.object({
+  revision:z.number().int().nonnegative().default(0),
   workspaceName:z.string().trim().min(1).max(45).optional(),
   subjects:z.array(z.object({id:z.string().min(1).max(80),name:z.string().trim().min(1).max(60),color:z.enum(['violet','blue','amber','teal','rose','slate']),categories:z.array(z.string().trim().min(1).max(60)).max(30)})).max(100),
   tasks:z.array(z.object({id:z.string().min(1).max(80),title:z.string().trim().min(1).max(160),description:z.string().max(5000).default(''),subjectId:z.string().max(80).default(''),category:z.string().max(60).default(''),priority:z.enum(['Low','Medium','High']),due:z.string().regex(/^\d{4}-\d{2}-\d{2}$/).or(z.literal('')),done:z.boolean(),version:z.number().int().min(0).optional()})).max(5000),
 })
 app.put('/api/workspace', requireAuth, async (req,res,next) => {
+  let session
   try {
     const input=workspaceSchema.parse(req.body), ownerId=req.session.userId
     const subjectIds=new Set(input.subjects.map(s=>s.id))
     if(input.tasks.some(t=>t.subjectId && !subjectIds.has(t.subjectId))) return fail(res,400,'INVALID_SUBJECT','Task references an unknown subject')
-    const subjectOps=input.subjects.map(s=>({updateOne:{filter:{ownerId,clientId:s.id},update:{$set:{name:s.name,color:s.color,categories:s.categories},$setOnInsert:{ownerId,clientId:s.id}},upsert:true}}))
-    if(subjectOps.length) await Subject.bulkWrite(subjectOps)
-    await Subject.deleteMany({ownerId,clientId:{$nin:input.subjects.map(s=>s.id)}})
-    const ops=input.tasks.map(t=>({updateOne:{filter:{ownerId,clientId:t.id},update:{$set:{title:t.title,description:t.description,subjectId:t.subjectId,category:t.category,priority:t.priority,due:t.due,done:t.done},$inc:{version:1},$setOnInsert:{ownerId,clientId:t.id}},upsert:true}}))
-    const ids=input.tasks.map(t=>t.id)
-    if(ops.length) await Task.bulkWrite(ops)
-    await Task.deleteMany({ownerId,clientId:{$nin:ids}})
-    if(input.workspaceName) await User.updateOne({_id:ownerId},{$set:{workspaceName:input.workspaceName}})
-    res.json({ok:true})
+    session = await mongoose.startSession()
+    let saved = false
+    await session.withTransaction(async () => { saved = await persistWorkspaceSnapshot(input, ownerId, {User,Subject,Task}, session) })
+    if (!saved) {
+      const workspace = await readWorkspace(ownerId)
+      return res.status(409).json({error:{code:'WORKSPACE_CONFLICT',message:'This workspace changed on another device. Load the latest copy before continuing.'},workspace})
+    }
+    res.json({ok:true,revision:input.revision+1})
   }catch(e){if(e instanceof z.ZodError)return fail(res,400,'INVALID_INPUT','Workspace data is invalid');next(e)}
+  finally { if(session) await session.endSession() }
 })
 app.use('/api', (req,res)=>fail(res,404,'NOT_FOUND','API route not found'))
 const here=path.dirname(fileURLToPath(import.meta.url))

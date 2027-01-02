@@ -39,16 +39,22 @@ Accounts use MongoDB-backed sessions. Workspace data is stored per authenticated
 ## Features
 
 - Overview with weekly completion, a selectable weekly planner, and subject progress
+- Overview task list grouped by overdue, due soon, later, no deadline, and completed
 - Task creation and editing with notes, due dates, priorities, subjects, and subcategories
 - Custom subjects, colors, and subcategories
 - All tasks, completed tasks, subject pages, and a monthly calendar
 - Search, priority filters, sorting, and keyboard shortcuts
 - Responsive layout and per-account cloud sync
+- Conflict-aware workspace sync using per-account revisions and MongoDB transactions
 - Workspace settings and JSON export
 
 Tasks, subjects, subcategories, and the workspace name are stored in MongoDB under the authenticated account. Session cookies are stored in MongoDB. Keep the account's Atlas connection string and session secret in the hosting provider's secret environment settings.
 
 The light or dark theme is saved in session storage and survives refreshes in the same tab.
+
+Workspace saves include the revision last read by that browser. If another device saves first, Daymark rejects the stale save and offers the user the option to load the latest server copy; it never silently replaces the other device's changes. The workspace compare-and-save and document writes run in one MongoDB transaction, so the Atlas deployment must support transactions (Atlas clusters do).
+
+Run `npm test` for the unit and rendering checks. The suite covers credential verification, owner-scoped workspace writes, stale revision rejection, sync failure propagation, urgency grouping, auth-screen rendering, and mobile/reduced-motion CSS breakpoints.
 
 Use **Ctrl/Command + K** to search and **N** to create a task when you are outside a text field.
 
@@ -70,7 +76,11 @@ Daymark/
     main.jsx
   server/
     index.js
-    src/models.js
+    src/
+      authenticate.js
+      models.js
+      workspaceSync.js
+  tests/
   index.html
   package.json
   vite.config.js
