@@ -277,12 +277,12 @@ body {
 .progress-hero {
   background: linear-gradient(110deg, #7058a8 0%, #927db7 55%, #a8a8c6 100%);
 }
-.hero-art g[transform="rotate(-24 206 110)"] { display: none; }
-.hero-art circle:nth-of-type(1) { fill: none; stroke: #ffffff35; }
-.hero-art circle:nth-of-type(2) { fill: #ffffff10; }
-.hero-art circle:nth-of-type(3) { fill: transparent; stroke: #ffffff70; }
-.hero-art circle:nth-of-type(4) { stroke: #ffffff40; }
-.hero-art circle:nth-of-type(5) { stroke: #f4e6ff; }
+.progress-sparkles { opacity: .78; }
+.progress-orbit { fill: none; stroke: #ffffff35; }
+.progress-halo { fill: #e8dcff1c; }
+.progress-disc { fill: transparent; stroke: #ffffff70; }
+.progress-track { stroke: #ffffff40; }
+.progress-ring { stroke: #f4e6ff; }
 .hero-art text:last-child { display: none; }
 .hero-art text:first-of-type { transform: translateY(6px); }
 

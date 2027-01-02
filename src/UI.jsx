@@ -140,18 +140,20 @@ export function ProgressHero({ completed, total, overdue = 0, dueSoon = 0 }) {
         <span><i className="stat-open"/><b>{total}</b> {total === 1 ? 'task' : 'tasks'}</span><span><i className="stat-overdue"/><b>{overdue}</b> overdue</span><span><i className="stat-soon"/><b>{dueSoon}</b> due soon</span>
       </div>
     </div>
-    <svg className="hero-art" viewBox="0 0 400 220" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+    <svg className="hero-art" viewBox="75 0 260 220" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
       <defs>
         <linearGradient id="ringGradient" x1="0" x2="1" y1="0" y2="1"><stop stopColor="hsl(var(--progress-hue) 75% 88%)"/><stop offset="1" stopColor="hsl(calc(var(--progress-hue) + 18) 78% 72%)"/></linearGradient>
         <radialGradient id="discGradient"><stop stopColor="#51376b"/><stop offset="1" stopColor="#39234e"/></radialGradient>
       </defs>
-      <g transform="rotate(-24 206 110)" fill="none" stroke="#d3aaff" strokeWidth="1" opacity=".28">
-        {Array.from({length: 12}, (_, i) => <ellipse key={i} cx="206" cy="110" rx={77 + i * 12} ry={42 + i * 6}/>)}
+      <g className="progress-sparkles" fill="#f2e7ff">
+        <path d="M112 48l2.3 7.2 7.2 2.3-7.2 2.3-2.3 7.2-2.3-7.2-7.2-2.3 7.2-2.3Z"/>
+        <path d="M300 151l1.8 5.4 5.4 1.8-5.4 1.8-1.8 5.4-1.8-5.4-5.4-1.8 5.4-1.8Z"/>
+        <circle cx="285" cy="43" r="2.1"/><circle cx="125" cy="173" r="1.8"/>
       </g>
-      <circle cx="206" cy="110" r="89" fill="none" stroke="#e2d5ff" strokeWidth="1.5" opacity=".24"/>
-      <circle cx="206" cy="110" r="78" fill="#e8dcff" opacity=".11"/>
-      <circle cx="206" cy="110" r="73" fill="url(#discGradient)" stroke="#d8c3ff" strokeOpacity=".58"/>
-      <circle cx="206" cy="110" r="65" fill="none" stroke="#745392" strokeWidth="8"/>
+      <circle className="progress-orbit" cx="206" cy="110" r="89" fill="none" stroke="#e2d5ff" strokeWidth="1.5" opacity=".24"/>
+      <circle className="progress-halo" cx="206" cy="110" r="78" fill="#e8dcff" opacity=".11"/>
+      <circle className="progress-disc" cx="206" cy="110" r="73" fill="url(#discGradient)" stroke="#d8c3ff" strokeOpacity=".58"/>
+      <circle className="progress-track" cx="206" cy="110" r="65" fill="none" stroke="#745392" strokeWidth="8"/>
       <circle className="progress-ring" cx="206" cy="110" r="65" fill="none" stroke="url(#ringGradient)" strokeWidth="8" strokeLinecap="round" style={{strokeDasharray:`${percent * 4.084} 408.4`}} transform="rotate(-90 206 110)"/>
       <text x="206" y="109" textAnchor="middle" fill="#fff" fontSize="32" fontWeight="700" fontFamily="inherit">{percent}%</text>
       <text x="206" y="130" textAnchor="middle" fill="#e4d9f5" fontSize="10" letterSpacing="1.3" fontWeight="650" fontFamily="inherit">COMPLETE</text>
